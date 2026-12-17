@@ -1,11 +1,11 @@
 #include "Document.hh"
 #include "LayoutSource.hh"
 
+#include <clocale>
 #include <QCoreApplication>
 #include <QInputMethodEvent>
 #include <QKeyEvent>
 #include <QQuickItem>
-#include <clocale>
 #include <xkbcommon/xkbcommon-compose.h>
 
 using namespace xkbmk;
@@ -44,15 +44,19 @@ auto EditingKey(xkb_keysym_t Symbol) -> int {
 }
 
 auto IsTextShortcut(const QKeyEvent& Key) -> bool {
-    return Key.matches(QKeySequence::Copy) or Key.matches(QKeySequence::Cut) or
-        Key.matches(QKeySequence::Paste) or Key.matches(QKeySequence::Undo) or
-        Key.matches(QKeySequence::Redo) or Key.matches(QKeySequence::SelectAll);
+    return Key.matches(QKeySequence::Copy) or
+           Key.matches(QKeySequence::Cut) or
+           Key.matches(QKeySequence::Paste) or
+           Key.matches(QKeySequence::Undo) or
+           Key.matches(QKeySequence::Redo) or
+           Key.matches(QKeySequence::SelectAll);
 }
-}
+} // namespace
 
 auto xkbmk::LayoutSource::StartLayoutTest(QObject* Field) -> QString {
     auto* Input = qobject_cast<QQuickItem*>(Field);
-    if (not EditorMode or not Document or not Input) return tr("No keyboard layout is available to test.");
+    if (not EditorMode or not Document or not Input)
+        return tr("No keyboard layout is available to test.");
 
     StopLayoutTest();
     auto Map = CompileSymbols(Context, MakeSymbols(*Document));
@@ -62,7 +66,12 @@ auto xkbmk::LayoutSource::StartLayoutTest(QObject* Field) -> QString {
     if (not TestState) return tr("Could not initialise the test keyboard.");
 
     auto* Locale = std::setlocale(LC_CTYPE, nullptr);
-    auto* ComposeTable = xkb_compose_table_new_from_locale(Context, Locale ? Locale : "C", XKB_COMPOSE_COMPILE_NO_FLAGS);
+    auto* ComposeTable = xkb_compose_table_new_from_locale(
+        Context,
+        Locale ? Locale : "C",
+        XKB_COMPOSE_COMPILE_NO_FLAGS
+    );
+
     if (ComposeTable) {
         TestCompose = xkb_compose_state_new(ComposeTable, XKB_COMPOSE_STATE_NO_FLAGS);
         xkb_compose_table_unref(ComposeTable);
@@ -102,8 +111,10 @@ bool xkbmk::LayoutSource::eventFilter(QObject* Object, QEvent* Event) {
         Event->accept();
         return true;
     }
+
     if (Type != QEvent::KeyPress and Type != QEvent::KeyRelease) return false;
     auto& Key = *static_cast<QKeyEvent*>(Event);
+
     // Qt's Wayland backend provides the XKB keycode as the native scan code.
     auto Code = Key.nativeScanCode();
     if (not Code) return true;
@@ -141,8 +152,14 @@ bool xkbmk::LayoutSource::eventFilter(QObject* Object, QEvent* Event) {
     }
 
     if (auto Edit = EditingKey(Symbol); Edit and Text.isEmpty()) {
-        QKeyEvent EditingEvent(QEvent::KeyPress, Edit, Key.modifiers(),
-                               Edit == Qt::Key_Return ? QStringLiteral("\r") : QString{}, Key.isAutoRepeat());
+        QKeyEvent EditingEvent(
+            QEvent::KeyPress,
+            Edit,
+            Key.modifiers(),
+            Edit == Qt::Key_Return ? QStringLiteral("\r") : QString{},
+            Key.isAutoRepeat()
+        );
+
         QCoreApplication::sendEvent(Input, &EditingEvent);
         return true;
     }
@@ -152,6 +169,7 @@ bool xkbmk::LayoutSource::eventFilter(QObject* Object, QEvent* Event) {
             return xkb_state_key_get_utf8(TestState, Code, Buffer, Size);
         });
     }
+
     if (not Text.isEmpty() and std::ranges::none_of(Text, [](QChar Character) {
         return Character.category() == QChar::Other_Control;
     })) {

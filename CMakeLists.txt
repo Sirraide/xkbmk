@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.27)
 project(xkbmk VERSION 0.1.0 LANGUAGES CXX)
 
+if (NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    message(FATAL_ERROR "xkbmk only supports Linux for now")
+endif()
+
 ## ============================================================================
 ##  Global CMake Variables.
 ## ============================================================================
@@ -164,7 +168,7 @@ FetchContent_MakeAvailable(nlohmann_json)
 ##  Executables and libraries.
 ## ============================================================================
 file(GLOB_RECURSE sources CONFIGURE_DEPENDS src/*.cc)
-file(GLOB_RECURSE headers include/*.hh src/*.hh)
+file(GLOB_RECURSE headers src/*.hh)
 
 ## Add the executable.
 add_executable(xkbmk ${sources})
@@ -172,10 +176,6 @@ target_sources(xkbmk PRIVATE FILE_SET HEADERS FILES ${headers})
 
 ## Apply our options.
 target_link_libraries(xkbmk PRIVATE options libbase)
-
-if (NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-    message(FATAL_ERROR "xkbmk requires Linux and Clang")
-endif()
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Quick DBus Xml)
 find_package(PkgConfig REQUIRED)

@@ -1,12 +1,12 @@
 #include "Document.hh"
 
+#include <base/Text.hh>
+#include <nlohmann/json.hpp>
 #include <QDir>
 #include <QFile>
 #include <QRegularExpression>
 #include <QTemporaryDir>
 #include <QUuid>
-#include <base/Text.hh>
-#include <nlohmann/json.hpp>
 #include <xkbcommon/xkbcommon.h>
 
 using namespace xkbmk;
@@ -27,23 +27,47 @@ struct ActionName {
 };
 
 constexpr ActionName Actions[]{
-    {"Escape", XKB_KEY_Escape}, {"Tab", XKB_KEY_Tab}, {"BackTab", XKB_KEY_ISO_Left_Tab},
-    {"Enter", XKB_KEY_Return}, {"Backspace", XKB_KEY_BackSpace},
-    {"LeftShift", XKB_KEY_Shift_L}, {"RightShift", XKB_KEY_Shift_R},
-    {"LeftControl", XKB_KEY_Control_L}, {"RightControl", XKB_KEY_Control_R},
-    {"LeftAlt", XKB_KEY_Alt_L}, {"RightAlt", XKB_KEY_Alt_R},
-    {"LeftSuper", XKB_KEY_Super_L}, {"RightSuper", XKB_KEY_Super_R},
-    {"CapsLock", XKB_KEY_Caps_Lock}, {"NumLock", XKB_KEY_Num_Lock}, {"ScrollLock", XKB_KEY_Scroll_Lock},
-    {"Menu", XKB_KEY_Menu}, {"PrintScreen", XKB_KEY_Print}, {"Pause", XKB_KEY_Pause},
-    {"Left", XKB_KEY_Left}, {"Right", XKB_KEY_Right}, {"Up", XKB_KEY_Up}, {"Down", XKB_KEY_Down},
-    {"Delete", XKB_KEY_Delete}, {"Insert", XKB_KEY_Insert}, {"Home", XKB_KEY_Home}, {"End", XKB_KEY_End},
-    {"PageUp", XKB_KEY_Page_Up}, {"PageDown", XKB_KEY_Page_Down},
-    {"Level3Shift", XKB_KEY_ISO_Level3_Shift}, {"Level5Shift", XKB_KEY_ISO_Level5_Shift},
-    {"Level3Lock", XKB_KEY_ISO_Level3_Lock}, {"Level5Lock", XKB_KEY_ISO_Level5_Lock},
-    {"Level3Latch", XKB_KEY_ISO_Level3_Latch}, {"Level5Latch", XKB_KEY_ISO_Level5_Latch},
-    {"Compose", XKB_KEY_Multi_key}, {"SystemRequest", XKB_KEY_Sys_Req}, {"Break", XKB_KEY_Break},
+    {"Escape", XKB_KEY_Escape},
+    {"Tab", XKB_KEY_Tab},
+    {"BackTab", XKB_KEY_ISO_Left_Tab},
+    {"Enter", XKB_KEY_Return},
+    {"Backspace", XKB_KEY_BackSpace},
+    {"LeftShift", XKB_KEY_Shift_L},
+    {"RightShift", XKB_KEY_Shift_R},
+    {"LeftControl", XKB_KEY_Control_L},
+    {"RightControl", XKB_KEY_Control_R},
+    {"LeftAlt", XKB_KEY_Alt_L},
+    {"RightAlt", XKB_KEY_Alt_R},
+    {"LeftSuper", XKB_KEY_Super_L},
+    {"RightSuper", XKB_KEY_Super_R},
+    {"CapsLock", XKB_KEY_Caps_Lock},
+    {"NumLock", XKB_KEY_Num_Lock},
+    {"ScrollLock", XKB_KEY_Scroll_Lock},
+    {"Menu", XKB_KEY_Menu},
+    {"PrintScreen", XKB_KEY_Print},
+    {"Pause", XKB_KEY_Pause},
+    {"Left", XKB_KEY_Left},
+    {"Right", XKB_KEY_Right},
+    {"Up", XKB_KEY_Up},
+    {"Down", XKB_KEY_Down},
+    {"Delete", XKB_KEY_Delete},
+    {"Insert", XKB_KEY_Insert},
+    {"Home", XKB_KEY_Home},
+    {"End", XKB_KEY_End},
+    {"PageUp", XKB_KEY_Page_Up},
+    {"PageDown", XKB_KEY_Page_Down},
+    {"Level3Shift", XKB_KEY_ISO_Level3_Shift},
+    {"Level5Shift", XKB_KEY_ISO_Level5_Shift},
+    {"Level3Lock", XKB_KEY_ISO_Level3_Lock},
+    {"Level5Lock", XKB_KEY_ISO_Level5_Lock},
+    {"Level3Latch", XKB_KEY_ISO_Level3_Latch},
+    {"Level5Latch", XKB_KEY_ISO_Level5_Latch},
+    {"Compose", XKB_KEY_Multi_key},
+    {"SystemRequest", XKB_KEY_Sys_Req},
+    {"Break", XKB_KEY_Break},
     {"ReleaseInputGrab", XKB_KEY_XF86Ungrab},
-    {"NextVideoMode", XKB_KEY_XF86Next_VMode}, {"PreviousVideoMode", XKB_KEY_XF86Prev_VMode},
+    {"NextVideoMode", XKB_KEY_XF86Next_VMode},
+    {"PreviousVideoMode", XKB_KEY_XF86Prev_VMode},
     {"SwitchToConsole1", XKB_KEY_XF86Switch_VT_1},
     {"SwitchToConsole2", XKB_KEY_XF86Switch_VT_2},
     {"SwitchToConsole3", XKB_KEY_XF86Switch_VT_3},
@@ -56,22 +80,46 @@ constexpr ActionName Actions[]{
     {"SwitchToConsole10", XKB_KEY_XF86Switch_VT_10},
     {"SwitchToConsole11", XKB_KEY_XF86Switch_VT_11},
     {"SwitchToConsole12", XKB_KEY_XF86Switch_VT_12},
-    {"Keypad0", XKB_KEY_KP_0}, {"Keypad1", XKB_KEY_KP_1}, {"Keypad2", XKB_KEY_KP_2},
-    {"Keypad3", XKB_KEY_KP_3}, {"Keypad4", XKB_KEY_KP_4}, {"Keypad5", XKB_KEY_KP_5},
-    {"Keypad6", XKB_KEY_KP_6}, {"Keypad7", XKB_KEY_KP_7}, {"Keypad8", XKB_KEY_KP_8},
-    {"Keypad9", XKB_KEY_KP_9}, {"KeypadDecimal", XKB_KEY_KP_Decimal},
-    {"KeypadSeparator", XKB_KEY_KP_Separator}, {"KeypadEnter", XKB_KEY_KP_Enter},
-    {"KeypadAdd", XKB_KEY_KP_Add}, {"KeypadSubtract", XKB_KEY_KP_Subtract},
-    {"KeypadMultiply", XKB_KEY_KP_Multiply}, {"KeypadDivide", XKB_KEY_KP_Divide},
-    {"KeypadHome", XKB_KEY_KP_Home}, {"KeypadEnd", XKB_KEY_KP_End},
-    {"KeypadLeft", XKB_KEY_KP_Left}, {"KeypadRight", XKB_KEY_KP_Right},
-    {"KeypadUp", XKB_KEY_KP_Up}, {"KeypadDown", XKB_KEY_KP_Down},
-    {"KeypadPageUp", XKB_KEY_KP_Prior}, {"KeypadPageDown", XKB_KEY_KP_Next},
-    {"KeypadBegin", XKB_KEY_KP_Begin}, {"KeypadInsert", XKB_KEY_KP_Insert},
+    {"Keypad0", XKB_KEY_KP_0},
+    {"Keypad1", XKB_KEY_KP_1},
+    {"Keypad2", XKB_KEY_KP_2},
+    {"Keypad3", XKB_KEY_KP_3},
+    {"Keypad4", XKB_KEY_KP_4},
+    {"Keypad5", XKB_KEY_KP_5},
+    {"Keypad6", XKB_KEY_KP_6},
+    {"Keypad7", XKB_KEY_KP_7},
+    {"Keypad8", XKB_KEY_KP_8},
+    {"Keypad9", XKB_KEY_KP_9},
+    {"KeypadDecimal", XKB_KEY_KP_Decimal},
+    {"KeypadSeparator", XKB_KEY_KP_Separator},
+    {"KeypadEnter", XKB_KEY_KP_Enter},
+    {"KeypadAdd", XKB_KEY_KP_Add},
+    {"KeypadSubtract", XKB_KEY_KP_Subtract},
+    {"KeypadMultiply", XKB_KEY_KP_Multiply},
+    {"KeypadDivide", XKB_KEY_KP_Divide},
+    {"KeypadHome", XKB_KEY_KP_Home},
+    {"KeypadEnd", XKB_KEY_KP_End},
+    {"KeypadLeft", XKB_KEY_KP_Left},
+    {"KeypadRight", XKB_KEY_KP_Right},
+    {"KeypadUp", XKB_KEY_KP_Up},
+    {"KeypadDown", XKB_KEY_KP_Down},
+    {"KeypadPageUp", XKB_KEY_KP_Prior},
+    {"KeypadPageDown", XKB_KEY_KP_Next},
+    {"KeypadBegin", XKB_KEY_KP_Begin},
+    {"KeypadInsert", XKB_KEY_KP_Insert},
     {"KeypadDelete", XKB_KEY_KP_Delete},
-    {"F1", XKB_KEY_F1}, {"F2", XKB_KEY_F2}, {"F3", XKB_KEY_F3}, {"F4", XKB_KEY_F4},
-    {"F5", XKB_KEY_F5}, {"F6", XKB_KEY_F6}, {"F7", XKB_KEY_F7}, {"F8", XKB_KEY_F8},
-    {"F9", XKB_KEY_F9}, {"F10", XKB_KEY_F10}, {"F11", XKB_KEY_F11}, {"F12", XKB_KEY_F12},
+    {"F1", XKB_KEY_F1},
+    {"F2", XKB_KEY_F2},
+    {"F3", XKB_KEY_F3},
+    {"F4", XKB_KEY_F4},
+    {"F5", XKB_KEY_F5},
+    {"F6", XKB_KEY_F6},
+    {"F7", XKB_KEY_F7},
+    {"F8", XKB_KEY_F8},
+    {"F9", XKB_KEY_F9},
+    {"F10", XKB_KEY_F10},
+    {"F11", XKB_KEY_F11},
+    {"F12", XKB_KEY_F12},
 };
 
 auto Encode(u32 Symbol) -> Json {
@@ -120,7 +168,7 @@ auto Decode(const Json& Value) -> Result<u32> {
 auto SupportedSelector(const QString& Name) -> bool {
     return Name == "RALT" or Name == "RWIN" or Name == "LWIN" or Name == "MENU" or Name == "CAPS";
 }
-}
+} // namespace
 
 auto xkbmk::ValidLayoutId(const QString& Id) -> bool {
     static const QRegularExpression Pattern(QStringLiteral(R"(^[A-Za-z][A-Za-z0-9_-]*\z)"));
@@ -144,13 +192,16 @@ auto xkbmk::ReadDocument(const QByteArray& Text) -> Result<LayoutSnapshot> {
     Layout.Id = QString::fromStdString(Root["Id"].get<std::string>());
     if (not Layout.Id.isEmpty() and not ValidLayoutId(Layout.Id)) return Error("Invalid layout ID.");
 
-    for (auto [Field, Selector] : {std::pair{"Level3Selector", &Layout.Level3Selector},
-                                  std::pair{"Level5Selector", &Layout.Level5Selector}}) {
+    for (auto [Field, Selector] : {
+        std::pair{"Level3Selector", &Layout.Level3Selector},
+        std::pair{"Level5Selector", &Layout.Level5Selector},
+    }) {
         auto Item = Root.find(Field);
         if (Item == Root.end() or not Item->is_string()) return Error("Invalid level selector.");
         *Selector = QString::fromStdString(Item->get<std::string>());
         if (not Selector->isEmpty() and not SupportedSelector(*Selector)) return Error("Unsupported level selector.");
     }
+
     if (not Layout.Level3Selector.isEmpty() and Layout.Level3Selector == Layout.Level5Selector)
         return Error("The level selectors must be different keys.");
 
@@ -204,17 +255,22 @@ auto xkbmk::WriteDocument(const LayoutSnapshot& Layout) -> QByteArray {
     }
 
     return QByteArray::fromStdString(Json{
-        {"Version", 2}, {"Geometry", "ANSI-104"}, {"Name", Layout.Name.toStdString()},
+        {"Version", 2},
+        {"Geometry", "ANSI-104"},
+        {"Name", Layout.Name.toStdString()},
         {"Id", Layout.Id.toStdString()},
         {"Level3Selector", SupportedSelector(Layout.Level3Selector) ? Layout.Level3Selector.toStdString() : ""},
         {"Level5Selector", SupportedSelector(Layout.Level5Selector) ? Layout.Level5Selector.toStdString() : ""},
-        {"Keys", std::move(Keys)}, {"EightLevelTypes", std::move(Types)},
+        {"Keys", std::move(Keys)},
+        {"EightLevelTypes", std::move(Types)},
     }.dump(2) + '\n');
 }
 
 auto xkbmk::MakeSymbols(const LayoutSnapshot& Layout) -> QByteArray {
-    std::string Text = "default partial alphanumeric_keys modifier_keys keypad_keys\n"
-                       "xkb_symbols \"basic\" {\n";
+    std::string Text =
+        "default partial alphanumeric_keys modifier_keys keypad_keys\n"
+        "xkb_symbols \"basic\" {\n";
+
     auto Name = Layout.Name;
     Name.replace(QChar{u'\\'}, QStringLiteral("\\\\")).replace(QChar{u'"'}, QStringLiteral("\\\""));
     Name.replace(QChar{u'\n'}, QChar{u' '}).replace(QChar{u'\r'}, QChar{u' '});
@@ -241,29 +297,51 @@ auto xkbmk::MakeSymbols(const LayoutSnapshot& Layout) -> QByteArray {
             if (Level.size() > 1) Symbols += " }";
         }
 
-        auto Type = Levels.size() > 4 ? (Layout.EightLevelAlphabetic[Index] ? "EIGHT_LEVEL_ALPHABETIC" : "EIGHT_LEVEL") :
-            Levels.size() > 2 ? "FOUR_LEVEL" :
-            Key.Name.starts_with("KP") and Levels.size() == 2 ? "KEYPAD" :
-            Levels.size() == 2 ? "TWO_LEVEL" : "ONE_LEVEL";
-        if (Levels.size() == 2 and Levels[0].size() == 1 and Levels[1].size() == 1) {
+        auto Type =
+            Levels.size() > 4  ? (Layout.EightLevelAlphabetic[Index] ? "EIGHT_LEVEL_ALPHABETIC" : "EIGHT_LEVEL")
+          : Levels.size() > 2  ? "FOUR_LEVEL"
+          : Levels.size() == 2 ? (Key.Name.starts_with("KP") ? "KEYPAD" : "TWO_LEVEL")
+                               : "ONE_LEVEL";
+
+        if (
+            Levels.size() == 2 and
+            Levels[0].size() == 1 and
+            Levels[1].size() == 1
+        ) {
             auto Lower = Levels[0][0];
             auto Upper = Levels[1][0];
-            if (Lower != Upper and xkb_keysym_to_upper(Lower) == Upper and xkb_keysym_to_lower(Upper) == Lower)
-                Type = "ALPHABETIC";
+            if (
+                Lower != Upper and
+                xkb_keysym_to_upper(Lower) == Upper and
+                xkb_keysym_to_lower(Upper) == Lower
+            ) Type = "ALPHABETIC";
         }
-        Text += std::format("    replace key <{}> {{ type[Group1]=\"{}\", [ {} ] }};\n",
-                            Key.Name, Type, Symbols.empty() ? "NoSymbol" : Symbols);
+
+        Text += std::format(
+            "    replace key <{}> {{ type[Group1]=\"{}\", [ {} ] }};\n",
+            Key.Name,
+            Type,
+            Symbols.empty() ? "NoSymbol" : Symbols
+        );
     }
 
     auto Third = SupportedSelector(Layout.Level3Selector) ? Layout.Level3Selector : QStringLiteral("RALT");
     auto Fifth = SupportedSelector(Layout.Level5Selector) ? Layout.Level5Selector : QStringLiteral("RWIN");
     if (Third == Fifth) Fifth = Third == "RWIN" ? QStringLiteral("MENU") : QStringLiteral("RWIN");
     if (MaxLevels > 2)
-        Text += std::format("    replace key <{}> {{ [ ISO_Level3_Shift ] }};\n"
-                            "    modifier_map Mod5 {{ <{}> }};\n", Third.toStdString(), Third.toStdString());
+        Text += std::format(
+            "    replace key <{}> {{ [ ISO_Level3_Shift ] }};\n"
+            "    modifier_map Mod5 {{ <{}> }};\n",
+            Third.toStdString(),
+            Third.toStdString()
+        );
     if (MaxLevels > 4)
-        Text += std::format("    replace key <{}> {{ [ ISO_Level5_Shift ] }};\n"
-                            "    modifier_map Mod3 {{ <{}> }};\n", Fifth.toStdString(), Fifth.toStdString());
+        Text += std::format(
+            "    replace key <{}> {{ [ ISO_Level5_Shift ] }};\n"
+            "    modifier_map Mod3 {{ <{}> }};\n",
+            Fifth.toStdString(),
+            Fifth.toStdString()
+        );
     Text += "};\n";
 
     return QByteArray::fromStdString(Text);
@@ -276,29 +354,42 @@ auto xkbmk::ExportDocument(xkb_context* Context, const LayoutSnapshot& Layout) -
     return Data;
 }
 
-auto xkbmk::CompileSymbols(xkb_context* Context, const QByteArray& Data, const QByteArray& LayoutId) -> Result<xkb_keymap*> {
+auto xkbmk::CompileSymbols(
+    xkb_context* Context,
+    const QByteArray& Data,
+    const QByteArray& LayoutId
+) -> Result<xkb_keymap*> {
     // Compile by layout ID so validation follows the same rules as a user-installed layout.
     QTemporaryDir Root;
     auto Id = LayoutId.isEmpty() ? "xkbmk_" + QUuid::createUuid().toString(QUuid::Id128).toLatin1() : LayoutId;
     if (not Root.isValid() or not QDir(Root.path()).mkdir("symbols"))
         return Error("Could not create a temporary XKB directory.");
+
     QFile SymbolsFile(Root.filePath("symbols/" + QString::fromLatin1(Id)));
-    if (not SymbolsFile.open(QIODevice::WriteOnly) or SymbolsFile.write(Data) != Data.size() or
-        not SymbolsFile.flush())
-        return Error("Could not stage the XKB symbols for validation.");
+    if (
+        not SymbolsFile.open(QIODevice::WriteOnly) or
+        SymbolsFile.write(Data) != Data.size() or
+        not SymbolsFile.flush()
+    ) return Error("Could not stage the XKB symbols for validation.");
     SymbolsFile.close();
 
     auto* ValidationContext = xkb_context_new(XKB_CONTEXT_NO_DEFAULT_INCLUDES);
     if (not ValidationContext) return Error("Could not create an XKB validation context.");
     defer { xkb_context_unref(ValidationContext); };
+
     if (not xkb_context_include_path_append(ValidationContext, QFile::encodeName(Root.path()).constData()))
         return Error("Could not add the temporary XKB directory.");
     for (unsigned Index = 0; Index < xkb_context_num_include_paths(Context); ++Index)
         xkb_context_include_path_append(ValidationContext, xkb_context_include_path_get(Context, Index));
 
     xkb_rule_names Names{
-        .rules = "evdev", .model = "pc104", .layout = Id.constData(), .variant = "", .options = "",
+        .rules = "evdev",
+        .model = "pc104",
+        .layout = Id.constData(),
+        .variant = "",
+        .options = "",
     };
+
     auto* Map = xkb_keymap_new_from_names(ValidationContext, &Names, XKB_KEYMAP_COMPILE_NO_FLAGS);
     if (not Map) return Error("Could not compile the XKB symbols file.");
     return Map;

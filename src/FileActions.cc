@@ -6,8 +6,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QSaveFile>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QSettings>
 #include <QUrl>
 #include <QUuid>
@@ -28,7 +28,7 @@ void RememberFolder(const QString& Path) {
 auto FormatExtension(bool Exporting) -> QString {
     return Exporting ? QString{} : QStringLiteral(".kb.json");
 }
-}
+} // namespace
 
 void xkbmk::LayoutSource::ChooseFile(const QString& Operation) {
     if (not EditorMode or not PendingOperation.isEmpty()) return;
@@ -58,7 +58,8 @@ void xkbmk::LayoutSource::ChooseFile(const QString& Operation) {
         if (Exporting and not Document->Id.isEmpty()) {
             Name = Document->Id;
         } else if (Exporting) {
-            Name = Name.toLower().replace(QRegularExpression(QStringLiteral("[^a-z0-9_-]+")), QStringLiteral("_"));
+            static QRegularExpression Regex(QStringLiteral("[^a-z0-9_-]+"));
+            Name = Name.toLower().replace(Regex, QStringLiteral("_"));
             if (Name.isEmpty() or not Name.front().isLetter()) Name.prepend(QStringLiteral("layout_"));
         }
         Options.insert("current_name", Name + FormatExtension(Exporting));
@@ -72,9 +73,14 @@ void xkbmk::LayoutSource::ChooseFile(const QString& Operation) {
     );
 
     Message << QString{}
-            << QString::fromLatin1(Opening ? "Open Keyboard Layout" : Exporting ? "Export XKB Symbols" : "Save Keyboard Layout")
+            << QString::fromLatin1(
+                   Opening   ? "Open Keyboard Layout"
+                 : Exporting ? "Export XKB Symbols"
+                             : "Save Keyboard Layout"
+               )
             << Options;
-    auto Reply = Bus.call(Message, QDBus::Block, 5000);
+
+    auto Reply = Bus.call(Message, QDBus::Block, 5'000);
     if (Reply.type() == QDBusMessage::ErrorMessage) FileChosen(2, {});
 }
 
@@ -120,10 +126,13 @@ void xkbmk::LayoutSource::FileChosen(uint Response, const QVariantMap& Results) 
             return;
         }
     }
+
     WriteFile(Path, Operation == "export");
 }
 
-void xkbmk::LayoutSource::OpenFile() { ChooseFile(QStringLiteral("open")); }
+void xkbmk::LayoutSource::OpenFile() {
+    ChooseFile(QStringLiteral("open"));
+}
 
 void xkbmk::LayoutSource::ReadFile(const QString& Path) {
     QFile File(Path);
@@ -131,6 +140,7 @@ void xkbmk::LayoutSource::ReadFile(const QString& Path) {
         Show(File.errorString());
         return;
     }
+
     auto Data = File.readAll();
     if (File.error() != QFileDevice::NoError) {
         Show(File.errorString());
@@ -161,13 +171,14 @@ void xkbmk::LayoutSource::ReadFile(const QString& Path) {
             XKB_KEYMAP_COMPILE_NO_FLAGS
         );
     }
+
     if (not Keymap) {
         Show(QStringLiteral("Could not load the XKB keymap or symbols file."));
         return;
     }
+
     if (ImportedMap) xkb_keymap_unref(ImportedMap);
     ImportedMap = Keymap;
-
     auto Count = xkb_keymap_num_layouts(Keymap);
     if (Count == 1) {
         OpenGroup(0);
@@ -179,6 +190,7 @@ void xkbmk::LayoutSource::ReadFile(const QString& Path) {
         auto Name = QString::fromUtf8(xkb_keymap_layout_get_name(Keymap, Index));
         Groups.append(Name.isEmpty() ? QStringLiteral("Layout %1").arg(Index + 1) : Name);
     }
+
     Window->setProperty("importGroups", Groups);
     QMetaObject::invokeMethod(Window, "showGroupPicker");
 }
@@ -187,13 +199,16 @@ void xkbmk::LayoutSource::OpenGroup(int GroupIndex) {
     if (not ImportedMap) return;
     auto* Keymap = std::exchange(ImportedMap, nullptr);
     defer { xkb_keymap_unref(Keymap); };
-    if (GroupIndex < 0 or static_cast<unsigned>(GroupIndex) >= xkb_keymap_num_layouts(Keymap)) return;
+
+    if (GroupIndex < 0 or static_cast<unsigned>(GroupIndex) >= xkb_keymap_num_layouts(Keymap))
+        return;
 
     auto Snapshot = CaptureLayout(Keymap, static_cast<unsigned>(GroupIndex));
     if (Snapshot.Name.isEmpty()) {
         Show(QStringLiteral("Could not copy the imported XKB group."));
         return;
     }
+
     LoadDocument(std::move(Snapshot));
 }
 
@@ -233,6 +248,7 @@ void xkbmk::LayoutSource::WriteFile(const QString& Path, bool Exporting) {
             return;
         }
     }
+
     auto Data = Exporting ? ExportDocument(Context, *Document) : Result<QByteArray>{WriteDocument(*Document)};
     if (not Data) {
         Show(QString::fromStdString(Data.error()));
@@ -241,7 +257,11 @@ void xkbmk::LayoutSource::WriteFile(const QString& Path, bool Exporting) {
     }
 
     QSaveFile File(Path);
-    if (not File.open(QIODevice::WriteOnly) or File.write(Data.value()) != Data.value().size() or not File.commit()) {
+    if (
+        not File.open(QIODevice::WriteOnly) or
+        File.write(Data.value()) != Data.value().size() or
+        not File.commit()
+    ) {
         Show(File.errorString());
         if (not Exporting) FinishSave(false);
         return;
@@ -254,6 +274,7 @@ void xkbmk::LayoutSource::WriteFile(const QString& Path, bool Exporting) {
         SavedDocument = *Document;
         RefreshDirty();
     }
+
     RememberFolder(Path);
     Show(QStringLiteral("%1 — %2").arg(Document->Name, Exporting ? QStringLiteral("Exported") : QStringLiteral("Saved")));
     if (not Exporting) FinishSave(true);

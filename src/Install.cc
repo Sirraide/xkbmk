@@ -28,7 +28,7 @@ auto ReadLocalFile(const QString& Path) -> Result<std::optional<QByteArray>> {
     if (not File.open(QIODevice::ReadOnly)) return Error("{}", File.errorString().toStdString());
     auto Data = File.readAll();
     if (File.error() != QFileDevice::NoError) return Error("{}", File.errorString().toStdString());
-    return std::optional<QByteArray>{std::move(Data)};
+    return std::optional{std::move(Data)};
 }
 
 auto ParseRegistry(const std::optional<QByteArray>& Data) -> Result<QDomDocument> {
@@ -68,6 +68,7 @@ void UpdateField(QDomElement& Config, const QString& Field, const QString& Value
         if (not Previous.isNull()) Config.removeChild(Previous);
         return;
     }
+
     auto Registry = Config.ownerDocument();
     auto Entry = Registry.createElement(Field);
     Entry.appendChild(Registry.createTextNode(Value));
@@ -127,11 +128,18 @@ auto RemoveLayout(const QString& Id) -> Result<> {
         if (not StageFile(Restore, *OldSymbols) or not Restore.commit())
             return Error("Could not update evdev.xml or restore the previous symbols: {}.", Detail);
     }
+
     return Error("Could not update evdev.xml: {}.", Detail);
 }
 
-auto Install(xkb_context* Context, const LayoutSnapshot& Document, const QString& Id,
-             const QString& Description, const QString& Abbreviation, bool ReplaceConfirmed) -> Result<QVariantMap> {
+auto Install(
+    xkb_context* Context,
+    const LayoutSnapshot& Document,
+    const QString& Id,
+    const QString& Description,
+    const QString& Abbreviation,
+    bool ReplaceConfirmed
+) -> Result<QVariantMap> {
     if (not ValidLayoutId(Id)) return Error("Use letters, digits, underscores or hyphens for the layout ID, starting with a letter.");
     if (Description.isEmpty()) return Error("Enter a layout description.");
 
@@ -145,6 +153,7 @@ auto Install(xkb_context* Context, const LayoutSnapshot& Document, const QString
         Root = RootInfo.canonicalFilePath();
         if (Root.isEmpty()) return Error("The user XKB symlink does not point to an existing directory.");
     }
+
     Try(EnsureDirectory(Root));
     Try(EnsureDirectory(Root + "/symbols"));
     Try(EnsureDirectory(Root + "/rules"));
@@ -184,6 +193,7 @@ auto Install(xkb_context* Context, const LayoutSnapshot& Document, const QString
             Layouts = Registry.createElement("layoutList");
             RootElement.insertBefore(Layouts, RootElement.firstChildElement("optionList"));
         }
+
         auto Layout = Registry.createElement("layout");
         Config = Registry.createElement("configItem");
         auto Name = Registry.createElement("name");
@@ -200,6 +210,7 @@ auto Install(xkb_context* Context, const LayoutSnapshot& Document, const QString
     auto RegistryData = Registry.toByteArray(2);
     if (not QDomDocument{}.setContent(RegistryData))
         return Error("The layout metadata could not be written as valid XML.");
+
     QSaveFile SymbolFile(SymbolPath), RegistryFile(RegistryPath);
     Try(StageFile(SymbolFile, Symbols));
     Try(StageFile(RegistryFile, RegistryData));
@@ -217,7 +228,7 @@ auto Install(xkb_context* Context, const LayoutSnapshot& Document, const QString
     }
     return QVariantMap{};
 }
-}
+} // namespace
 
 auto xkbmk::LayoutSource::LocalLayouts() const -> QVariantMap {
     auto Registry = ReadLocalRegistry();
@@ -237,8 +248,11 @@ auto xkbmk::LayoutSource::LocalLayouts() const -> QVariantMap {
     };
 
     auto Layouts = Registry.value().documentElement().firstChildElement("layoutList");
-    for (auto Layout = Layouts.firstChildElement("layout"); not Layout.isNull();
-         Layout = Layout.nextSiblingElement("layout")) {
+    for (
+        auto Layout = Layouts.firstChildElement("layout");
+        not Layout.isNull();
+        Layout = Layout.nextSiblingElement("layout")
+    ) {
         auto Config = Layout.firstChildElement("configItem");
         auto Id = Config.firstChildElement("name").text().trimmed();
         if (Id.isEmpty()) continue;
@@ -246,10 +260,14 @@ auto xkbmk::LayoutSource::LocalLayouts() const -> QVariantMap {
         auto Description = Config.firstChildElement("description").text().trimmed();
         auto Variants = Layout.firstChildElement("variantList");
         auto FirstVariant = Variants.firstChildElement("variant");
+
         // A name-only parent can register variants of an existing system layout.
         if (not Description.isEmpty() or FirstVariant.isNull()) AddEntry(Id, {}, Description);
-
-        for (auto Variant = FirstVariant; not Variant.isNull(); Variant = Variant.nextSiblingElement("variant")) {
+        for (
+            auto Variant = FirstVariant;
+            not Variant.isNull();
+            Variant = Variant.nextSiblingElement("variant")
+        ) {
             auto VariantConfig = Variant.firstChildElement("configItem");
             auto VariantId = VariantConfig.firstChildElement("name").text().trimmed();
             if (not VariantId.isEmpty())
@@ -273,8 +291,10 @@ auto xkbmk::LayoutSource::InstalledMetadata(const QString& Id) const -> QVariant
     if (not Registry) return {};
     auto Config = FindConfig(Registry.value(), Id);
     if (Config.isNull()) return {};
-    return {{"Description", Config.firstChildElement("description").text()},
-            {"Abbreviation", Config.firstChildElement("shortDescription").text()}};
+    return {
+        {"Description", Config.firstChildElement("description").text()},
+        {"Abbreviation", Config.firstChildElement("shortDescription").text()},
+    };
 }
 
 auto xkbmk::LayoutSource::InstallDefaults() const -> QVariantMap {
@@ -284,20 +304,27 @@ auto xkbmk::LayoutSource::InstallDefaults() const -> QVariantMap {
         auto Slug = Document->Name.toLower().replace(QRegularExpression(QStringLiteral("[^a-z0-9_-]+")), "_");
         Id = "xkbmk_" + Slug;
     }
+
     auto Values = InstalledMetadata(Id);
     if (Values.isEmpty()) Values.insert("Description", Document->Name);
     Values.insert("Id", Id);
     return Values;
 }
 
-auto xkbmk::LayoutSource::InstallLayout(const QString& Id, const QString& Description,
-                                       const QString& Abbreviation, bool ReplaceConfirmed) -> QVariantMap {
+auto xkbmk::LayoutSource::InstallLayout(const QString& Id, const QString& Description, const QString& Abbreviation, bool ReplaceConfirmed) -> QVariantMap {
     if (not EditorMode or not Document) return {{"Error", tr("Open a layout before installing.")}};
 
     auto Name = Id.trimmed();
-    auto Result = Install(Context, *Document, Name, Description.simplified(), Abbreviation.simplified(), ReplaceConfirmed);
-    if (not Result) return {{"Error", QString::fromStdString(Result.error())}};
+    auto Result = Install(
+        Context,
+        *Document,
+        Name,
+        Description.simplified(),
+        Abbreviation.simplified(),
+        ReplaceConfirmed
+    );
 
+    if (not Result) return {{"Error", QString::fromStdString(Result.error())}};
     auto Values = std::move(Result).value();
     if (Values.isEmpty()) {
         SetLayoutId(Name);

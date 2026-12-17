@@ -1,8 +1,8 @@
 #include "LayoutSource.hh"
 
 #include <QFileInfo>
-#include <QVariant>
 #include <QSet>
+#include <QVariant>
 #include <sys/mman.h>
 #include <unistd.h>
 #include <wayland-client.h>
@@ -39,9 +39,11 @@ auto ReadKeymap(xkb_context* Context, uint32_t Format, int Fd, uint32_t Size) ->
     return Map;
 }
 
-}
+} // namespace
 
-xkbmk::LayoutSource::LayoutSource(bool EditorMode, xkb_context* Context) : Context(Context), EditorMode(EditorMode) {}
+xkbmk::LayoutSource::LayoutSource(bool EditorMode, xkb_context* Context)
+    : Context(Context), EditorMode(EditorMode) {}
+
 xkbmk::LayoutSource::~LayoutSource() {
     StopLayoutTest();
     Stop();
@@ -94,7 +96,7 @@ auto xkbmk::LayoutSource::SystemLayouts() const -> QVariantList {
         }
     }
 
-    // The registry advertises ‘custom’ even when no user has supplied its symbols file.
+    // The registry advertises ‘custom’ even when no such layout exists.
     auto IncludePaths = std::views::iota(0u, xkb_context_num_include_paths(Context));
     auto HasCustomSymbols = std::ranges::any_of(IncludePaths, [&](unsigned Index) {
         auto Path = QString::fromLocal8Bit(xkb_context_include_path_get(Context, Index));
@@ -202,7 +204,12 @@ void xkbmk::LayoutSource::DropKeyboard() {
 }
 
 void xkbmk::LayoutSource::Show(QString Status, bool Clear) {
-    if (not EditorMode or not Document or not Clear) Window->setProperty("layoutStatus", std::move(Status));
+    if (
+        not EditorMode or
+        not Document or
+        not Clear
+    ) Window->setProperty("layoutStatus", std::move(Status));
+
     if (Clear) {
         if (EditorMode) Window->setProperty("currentLayoutAvailable", false);
         else Window->setProperty("keyboardKeys", MakeLegends());
@@ -222,8 +229,12 @@ void xkbmk::LayoutSource::Refresh() {
     if (EditorMode) {
         auto Available = Count == 1 or Focused;
         Window->setProperty("currentLayoutAvailable", Available);
-        if (not Document)
-            Show(Available ? QString{} : QStringLiteral("Focus the editor to read the current layout."));
+        if (not Document) {
+            Show(Available
+                ? QString{}
+                : QStringLiteral("Focus the editor to read the current layout.")
+            );
+        }
         return;
     }
 
@@ -268,10 +279,17 @@ void xkbmk::LayoutSource::SelectSeat() {
         .key = [](void*, wl_keyboard*, uint32_t, uint32_t, uint32_t, uint32_t) {},
 
         // The modifiers event carries the active XKB group alongside the modifier masks.
-        .modifiers = [](void* Data, wl_keyboard*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t Group) {
+        .modifiers = [](
+            void* Data,
+            wl_keyboard*,
+            uint32_t,
+            uint32_t,
+            uint32_t,
+            uint32_t,
+            uint32_t Group
+        ) {
             auto& Self = *static_cast<LayoutSource*>(Data);
             if (Self.Group == Group and Self.Focused == Self.PublishedFocus) return;
-
             Self.Group = Group;
             Self.PublishedFocus = Self.Focused;
             Self.Refresh();
@@ -301,11 +319,23 @@ void xkbmk::LayoutSource::Start(QObject& View, wl_display* Display) {
     }
 
     static constexpr wl_registry_listener Listener{
-        .global = [](void* Data, wl_registry* Registry, uint32_t Name, const char* Interface, uint32_t Version) {
+        .global = [](
+            void* Data,
+            wl_registry* Registry,
+            uint32_t Name,
+            const char* Interface,
+            uint32_t Version
+        ) {
             if (std::string_view{Interface} != wl_seat_interface.name) return;
 
             auto& Self = *static_cast<LayoutSource*>(Data);
-            auto* Handle = static_cast<wl_seat*>(wl_registry_bind(Registry, Name, &wl_seat_interface, std::min(Version, 5u)));
+            auto* Handle = static_cast<wl_seat*>(wl_registry_bind(
+                Registry,
+                Name,
+                &wl_seat_interface,
+                std::min(Version, 5u)
+            ));
+
             Self.Seats.push_back({Name, Handle});
 
             // Seat capabilities report whether a keyboard is currently available.

@@ -3,8 +3,8 @@
 #include <base/Base.hh>
 #include <QString>
 #include <QVariantList>
-#include <string_view>
 #include <span>
+#include <string_view>
 #include <vector>
 
 struct xkb_keymap;
@@ -16,7 +16,6 @@ struct Key {
     std::string_view Name;
     std::string_view Legend;
     double X, Y, Width = 1, Height = 1;
-
     constexpr auto IsCharacterKey() const -> bool { return Legend.empty(); }
 };
 
@@ -34,4 +33,4 @@ auto MakeLegends(const LayoutSnapshot& Layout, bool Preview = false) -> QVariant
 auto Ansi104() -> std::span<const Key>;
 auto FormatScalar(char32_t Scalar) -> QString;
 auto MakeLegends(xkb_keymap* Map = nullptr, unsigned Group = 0) -> QVariantList;
-}
+} // namespace xkbmk

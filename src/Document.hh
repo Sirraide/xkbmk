@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Keyboard.hh"
+
 #include <QByteArray>
 
 struct xkb_context;
@@ -12,4 +13,4 @@ auto WriteDocument(const LayoutSnapshot& Layout) -> QByteArray;
 auto CompileSymbols(xkb_context* Context, const QByteArray& Data, const QByteArray& LayoutId = {}) -> Result<xkb_keymap*>;
 auto MakeSymbols(const LayoutSnapshot& Layout) -> QByteArray;
 auto ExportDocument(xkb_context* Context, const LayoutSnapshot& Layout) -> Result<QByteArray>;
-}
+} // namespace xkbmk

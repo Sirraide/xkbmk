@@ -1,4 +1,5 @@
 #include "Editor.hh"
+
 #include "LayoutSource.hh"
 
 #include <QFontDatabase>
@@ -28,7 +29,7 @@ auto xkbmk::Editor::Run(char* ProgramName, bool EditorMode) -> int {
     auto SizeKey = QStringLiteral("Window/Size");
     auto WindowSize = Settings.value(SizeKey).toSize();
     if (WindowSize.isEmpty()) {
-        WindowSize = QSize{1600, 550};
+        WindowSize = QSize{1'600, 550};
         if (auto* Screen = App.primaryScreen()) {
             auto Available = Screen->availableSize();
             Available.rheight() = std::max(1, Available.height() - 32);
@@ -47,9 +48,9 @@ auto xkbmk::Editor::Run(char* ProgramName, bool EditorMode) -> int {
         {"width", WindowSize.width()},
         {"height", WindowSize.height()},
     });
+
     Engine.load(QUrl{QStringLiteral("qrc:/qt/qml/Xkbmk/Preview.qml")});
     if (Engine.rootObjects().isEmpty()) return 1;
-
     auto* Window = qobject_cast<QWindow*>(Engine.rootObjects().front());
     Assert(Window);
 
@@ -58,6 +59,7 @@ auto xkbmk::Editor::Run(char* ProgramName, bool EditorMode) -> int {
         if (Window->windowState() == Qt::WindowNoState)
             Settings.setValue(SizeKey, Window->size());
     };
+
     QObject::connect(Window, &QWindow::widthChanged, &Settings, SaveSize);
     QObject::connect(Window, &QWindow::heightChanged, &Settings, SaveSize);
 

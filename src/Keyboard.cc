@@ -3,8 +3,8 @@
 #include <array>
 #include <base/Text.hh>
 #include <QChar>
-#include <xkbcommon/xkbcommon.h>
 #include <xkbcommon/xkbcommon-names.h>
+#include <xkbcommon/xkbcommon.h>
 
 using namespace xkbmk;
 
@@ -217,7 +217,7 @@ auto SymbolLegend(xkb_keysym_t Symbol, char32_t Scalar) -> QString {
 
     return KeysymName(Symbol).remove(QStringLiteral("KP_"));
 }
-}
+} // namespace
 
 auto xkbmk::Ansi104() -> std::span<const Key> { return Ansi104Keys; }
 
@@ -236,7 +236,11 @@ auto xkbmk::FormatScalar(char32_t Scalar) -> QString {
 }
 
 namespace {
-auto UsesAlphabeticEightLevels(xkb_keymap* Map, xkb_keycode_t Code, xkb_layout_index_t Layout) -> bool {
+auto UsesAlphabeticEightLevels(
+    xkb_keymap* Map,
+    xkb_keycode_t Code,
+    xkb_layout_index_t Layout
+) -> bool {
     auto LockIndex = xkb_keymap_mod_get_index(Map, XKB_MOD_NAME_CAPS);
     if (LockIndex >= std::numeric_limits<xkb_mod_mask_t>::digits) return false;
     auto Lock = xkb_mod_mask_t{1} << LockIndex;
@@ -244,17 +248,34 @@ auto UsesAlphabeticEightLevels(xkb_keymap* Map, xkb_keycode_t Code, xkb_layout_i
     // An alphabetic type makes Caps Lock select the opposite member of every Shift pair.
     for (unsigned Level = 0; Level < 8; ++Level) {
         std::array<xkb_mod_mask_t, 32> Base{}, Partner{};
-        auto BaseCount = xkb_keymap_key_get_mods_for_level(Map, Code, Layout, Level, Base.data(), Base.size());
-        auto PartnerCount = xkb_keymap_key_get_mods_for_level(Map, Code, Layout, Level ^ 1u, Partner.data(), Partner.size());
-        auto Match = std::ranges::any_of(std::span{Base}.first(BaseCount), [&](auto Mask) {
-            return not (Mask & Lock) and
-                std::ranges::contains(std::span{Partner}.first(PartnerCount), Mask | Lock);
+        auto BaseCount = xkb_keymap_key_get_mods_for_level(
+            Map,
+            Code,
+            Layout,
+            Level,
+            Base.data(),
+            Base.size()
+        );
+
+        auto PartnerCount = xkb_keymap_key_get_mods_for_level(
+            Map,
+            Code,
+            Layout,
+            Level ^ 1u,
+            Partner.data(),
+            Partner.size()
+        );
+
+        auto Match = rgs::any_of(std::span{Base}.first(BaseCount), [&](auto Mask) {
+            return not(Mask & Lock) and
+                   rgs::contains(std::span{Partner}.first(PartnerCount), Mask | Lock);
         });
+
         if (not Match) return false;
     }
     return true;
 }
-}
+} // namespace
 
 auto xkbmk::CaptureLayout(xkb_keymap* Map, unsigned Group) -> LayoutSnapshot {
     auto Geometry = Ansi104();
@@ -283,6 +304,7 @@ auto xkbmk::CaptureLayout(xkb_keymap* Map, unsigned Group) -> LayoutSnapshot {
         Levels.resize(Count);
         if (Count == 8 and Geometry[Index].IsCharacterKey())
             Snapshot.EightLevelAlphabetic[Index] = UsesAlphabeticEightLevels(Map, Code, Layout);
+
         for (unsigned Level = 0; Level < Count; ++Level) {
             const xkb_keysym_t* Symbols = nullptr;
             auto SymbolCount = xkb_keymap_key_get_syms_by_level(Map, Code, Layout, Level, &Symbols);
@@ -348,10 +370,16 @@ auto xkbmk::MakeLegends(const LayoutSnapshot& Layout, bool Preview) -> QVariantL
                 ShowAssignments |= Printable or IsSelector;
 
                 // Match Unicode by codepoint and allow a level selector to centre in preview.
-                auto CentredSymbol = Printable ? xkb_utf32_to_keysym(Scalar) :
-                    Preview and IsSelector ? Symbol : XKB_KEY_NoSymbol;
-                CanCentre &= CentredSymbol != XKB_KEY_NoSymbol and Labels.size() == 1 and
+                auto CentredSymbol =
+                    Printable              ? xkb_utf32_to_keysym(Scalar)
+                  : Preview and IsSelector ? Symbol
+                                           : XKB_KEY_NoSymbol;
+
+                CanCentre &=
+                    CentredSymbol != XKB_KEY_NoSymbol and
+                    Labels.size() == 1 and
                     (CommonSymbol == XKB_KEY_NoSymbol or CentredSymbol == CommonSymbol);
+
                 if (CanCentre and CommonSymbol == XKB_KEY_NoSymbol) {
                     CommonSymbol = CentredSymbol;
                     CommonLabel = Label;
@@ -383,7 +411,12 @@ auto xkbmk::MakeLegends(const LayoutSnapshot& Layout, bool Preview) -> QVariantL
             {"Width", Key.Width},
             {"Height", Key.Height},
             {"IsCharacterKey", Key.IsCharacterKey()},
-            {"Legend", Centre ? CommonLabel : ShowAssignments ? QString{} : QString::fromUtf8(Key.Legend)},
+            {
+                "Legend",
+                Centre          ? CommonLabel
+              : ShowAssignments ? QString{}
+                                : QString::fromUtf8(Key.Legend)
+            },
             {"Levels", ShowAssignments and not Centre ? Levels : QStringList{}},
             {"Details", Key.Legend.empty() ? Details : QVariantList{}},
         });
