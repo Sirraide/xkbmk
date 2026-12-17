@@ -266,10 +266,10 @@ auto xkbmk::ExportDocument(xkb_context* Context, const LayoutSnapshot& Layout) -
     return Data;
 }
 
-auto xkbmk::CompileSymbols(xkb_context* Context, const QByteArray& Data) -> Result<xkb_keymap*> {
+auto xkbmk::CompileSymbols(xkb_context* Context, const QByteArray& Data, const QByteArray& LayoutId) -> Result<xkb_keymap*> {
     // Compile by layout ID so validation follows the same rules as a user-installed layout.
     QTemporaryDir Root;
-    auto Id = "xkbmk_" + QUuid::createUuid().toString(QUuid::Id128).toLatin1();
+    auto Id = LayoutId.isEmpty() ? "xkbmk_" + QUuid::createUuid().toString(QUuid::Id128).toLatin1() : LayoutId;
     if (not Root.isValid() or not QDir(Root.path()).mkdir("symbols"))
         return Error("Could not create a temporary XKB directory.");
     QFile SymbolsFile(Root.filePath("symbols/" + QString::fromLatin1(Id)));
@@ -281,10 +281,10 @@ auto xkbmk::CompileSymbols(xkb_context* Context, const QByteArray& Data) -> Resu
     auto* ValidationContext = xkb_context_new(XKB_CONTEXT_NO_DEFAULT_INCLUDES);
     if (not ValidationContext) return Error("Could not create an XKB validation context.");
     defer { xkb_context_unref(ValidationContext); };
-    for (unsigned Index = 0; Index < xkb_context_num_include_paths(Context); ++Index)
-        xkb_context_include_path_append(ValidationContext, xkb_context_include_path_get(Context, Index));
     if (not xkb_context_include_path_append(ValidationContext, QFile::encodeName(Root.path()).constData()))
         return Error("Could not add the temporary XKB directory.");
+    for (unsigned Index = 0; Index < xkb_context_num_include_paths(Context); ++Index)
+        xkb_context_include_path_append(ValidationContext, xkb_context_include_path_get(Context, Index));
 
     xkb_rule_names Names{
         .rules = "evdev", .model = "pc104", .layout = Id.constData(), .variant = "", .options = "",

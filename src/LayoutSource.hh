@@ -31,6 +31,10 @@ public:
     Q_INVOKABLE void OpenFile();
     Q_INVOKABLE void Save(bool SaveAs = false);
     Q_INVOKABLE void Export();
+    Q_INVOKABLE auto InstallDefaults() const -> QVariantMap;
+    Q_INVOKABLE auto InstalledMetadata(const QString& Id) const -> QVariantMap;
+    Q_INVOKABLE auto InstallLayout(const QString& Id, const QString& Description,
+                                   const QString& Abbreviation, bool ReplaceConfirmed) -> QVariantMap;
     Q_INVOKABLE void ConfirmFile(bool ChooseAnother);
     Q_INVOKABLE void OpenGroup(int GroupIndex);
 
@@ -77,6 +81,7 @@ private:
 
     QObject* Window = nullptr;
     QString SavePath, ExportPath, OriginalPath;
+    QString InstalledId;
     QString PendingOperation, RequestPath, ConfirmOperation, ConfirmPath;
     xkb_keymap* ImportedMap = nullptr;
 

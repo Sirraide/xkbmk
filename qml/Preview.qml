@@ -120,6 +120,11 @@ Window {
                 enabled: window.layoutLoaded
                 onTriggered: window.layoutSource.Export()
             }
+            Action {
+                text: qsTr("Install…")
+                enabled: window.editorMode && window.layoutLoaded && !window.fileBusy
+                onTriggered: installDialog.showInstaller()
+            }
         }
     }
 
@@ -342,6 +347,12 @@ Window {
                 }
             }
         }
+    }
+
+    InstallDialog {
+        id: installDialog
+        parent: Overlay.overlay
+        layoutSource: window.layoutSource
     }
 
     KeyEditDialog {
