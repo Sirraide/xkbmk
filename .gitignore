@@ -1,0 +1,12 @@
+## IDE and editor files.
+.idea/
+.vscode/
+.cache/
+
+## Build files.
+/out/
+/xkbmk
+/xkbmk.exe
+
+## Valgrind.
+callgrind.out.*

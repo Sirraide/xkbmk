@@ -1,0 +1,62 @@
+import QtQuick
+
+Item {
+    id: board
+    required property var keys
+    readonly property real unit: Math.min(width / 22.5, height / 6.5)
+
+    Item {
+        anchors.centerIn: parent
+        width: 22.5 * board.unit
+        height: 6.5 * board.unit
+
+        Repeater {
+            model: board.keys
+            Rectangle {
+                id: cap
+                required property var modelData
+                x: modelData.X * board.unit + 2
+                y: modelData.Y * board.unit + 2
+                width: modelData.Width * board.unit - 4
+                height: modelData.Height * board.unit - 4
+                radius: 5
+                color: Theme.key
+                border.color: Theme.border
+                Accessible.role: Accessible.StaticText
+                Accessible.name: modelData.Legend || modelData.Levels.filter(Symbol => Symbol.length).join(", ")
+
+                Text {
+                    anchors.centerIn: parent
+                    width: parent.width - 4
+                    horizontalAlignment: Text.AlignHCenter
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 1
+                    text: cap.modelData.Legend
+                    color: Theme.text
+                    font.family: Theme.family
+                    font.pixelSize: Math.max(9, board.unit * 0.22)
+                }
+
+                Repeater {
+                    model: cap.modelData.Levels.length
+                    Text {
+                        required property int index
+                        readonly property int columns: Math.max(1, Math.ceil(cap.modelData.Levels.length / 2))
+                        x: 2 + Math.floor(index / 2) * width
+                        y: (index % 2 === 0 ? cap.height / 2 : 0)
+                        width: (cap.width - 4) / columns
+                        height: cap.height / 2
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPixelSize: 1
+                        text: cap.modelData.Levels[index]
+                        color: index === 0 ? Theme.text : Theme.secondary
+                        font.family: Theme.family
+                        font.pixelSize: Math.max(8, board.unit * (columns > 2 ? 0.21 : 0.27))
+                    }
+                }
+            }
+        }
+    }
+}
