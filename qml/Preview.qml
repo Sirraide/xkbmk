@@ -7,6 +7,10 @@ Window {
     required property var keyboardKeys
     property bool editorMode: false
     property bool layoutLoaded: false
+    property string layoutName
+    property string keyboardFont
+    property var fontFamilies: []
+    readonly property string displayFont: keyboardFont || Theme.family
     property bool currentLayoutAvailable: false
     property QtObject layoutSource
     property bool fileBusy: false
@@ -109,17 +113,70 @@ Window {
         }
     }
 
-    Text {
-        id: status
+    ColumnLayout {
+        id: toolbar
         anchors.top: menuBar.visible ? menuBar.bottom : parent.top
         anchors.left: parent.left
-        anchors.margins: 20
         anchors.right: parent.right
-        wrapMode: Text.Wrap
-        text: window.layoutStatus
-        color: Theme.text
-        font.family: Theme.family
-        font.pixelSize: 18
+        anchors.margins: 16
+        spacing: 4
+
+        RowLayout {
+            Layout.fillWidth: true
+            visible: window.showKeyboard
+            spacing: 10
+
+            Label {
+                visible: window.editorMode
+                text: qsTr("Layout name")
+                color: Theme.text
+            }
+
+            TextField {
+                visible: window.editorMode
+                enabled: !window.fileBusy
+                Layout.fillWidth: true
+                text: window.layoutName
+                Accessible.name: qsTr("Layout name")
+                selectByMouse: true
+                onTextEdited: window.layoutSource.SetLayoutName(text)
+                onEditingFinished: {
+                    if (text !== window.layoutName)
+                        text = Qt.binding(() => window.layoutName)
+                }
+            }
+
+            Label {
+                visible: !window.editorMode
+                Layout.fillWidth: true
+                text: window.layoutStatus
+                elide: Text.ElideRight
+                color: Theme.text
+                font.family: Theme.family
+                font.pixelSize: 18
+            }
+
+            Label {
+                text: qsTr("Keyboard font")
+                color: Theme.text
+            }
+
+            FontPicker {
+                Layout.preferredWidth: 240
+                families: window.fontFamilies
+                family: window.displayFont
+                onFontSelected: Family => window.layoutSource.SetKeyboardFont(Family)
+            }
+        }
+
+        Label {
+            Layout.fillWidth: true
+            visible: window.editorMode && text.length > 0
+            text: window.layoutStatus
+            wrapMode: Text.Wrap
+            color: Theme.text
+            font.family: Theme.family
+        }
     }
 
     component StartupButton: Button {
@@ -262,17 +319,19 @@ Window {
         id: keyEditor
         parent: Overlay.overlay
         layoutSource: window.layoutSource
+        fontFamily: window.displayFont
     }
 
     Keyboard {
         id: keyboard
         visible: window.showKeyboard
-        anchors.top: status.bottom
+        anchors.top: toolbar.bottom
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.margins: 16
         keys: window.keyboardKeys
+        fontFamily: window.displayFont
         editingEnabled: window.editorMode && window.layoutLoaded && !window.fileBusy
         onKeyClicked: Index => keyEditor.editKey(Index)
     }
@@ -283,7 +342,7 @@ Window {
         readonly property var rows: keyboard.hoveredData ? keyboard.hoveredData.Details : []
         visible: window.showKeyboard && rows.length > 0 && !keyEditor.visible
         x: keyboard.hoveredOnLeft ? window.width - width - 16 : 16
-        y: 16
+        y: toolbar.y + toolbar.height + 4
         width: Math.min(content.implicitWidth + 20, window.width - 32)
         height: content.implicitHeight + 20
         radius: 6
@@ -310,7 +369,7 @@ Window {
                     Repeater {
                         model: [
                             { text: String(levelRow.index + 1), width: 22 },
-                            { text: levelRow.modelData.Characters || "—", width: 42 },
+                            { text: levelRow.modelData.Characters || "—", width: 42, glyph: true },
                             { text: levelRow.modelData.Codepoints || "—", width: 76 },
                             { text: levelRow.modelData.Names || qsTr("Unassigned"), width: 0 }
                         ]
@@ -323,7 +382,7 @@ Window {
                             minimumPixelSize: 1
                             text: modelData.text
                             color: Theme.text
-                            font.family: Theme.family
+                            font.family: modelData.glyph ? window.displayFont : Theme.family
                             font.pixelSize: 13
                         }
                     }

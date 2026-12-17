@@ -1,6 +1,7 @@
 #include "LayoutSource.hh"
 
 #include <QRegularExpression>
+#include <QSettings>
 #include <QVariant>
 #include <base/Text.hh>
 #include <xkbcommon/xkbcommon.h>
@@ -120,7 +121,25 @@ auto xkbmk::LayoutSource::CommitKeyEdit(const QVariantMap& Changes) -> bool {
     return true;
 }
 
+void xkbmk::LayoutSource::SetLayoutName(const QString& Name) {
+    if (not EditorMode or not Document or Name.trimmed().isEmpty() or Name == Document->Name) return;
+
+    Document->Name = Name;
+    Window->setProperty("layoutName", Name);
+    RefreshDirty();
+}
+
+auto xkbmk::LayoutSource::KeyboardFont() -> QString {
+    return QSettings{}.value("Keyboard/FontFamily").toString();
+}
+
+void xkbmk::LayoutSource::SetKeyboardFont(const QString& Family) {
+    QSettings{}.setValue("Keyboard/FontFamily", Family);
+    Window->setProperty("keyboardFont", Family);
+}
+
 void xkbmk::LayoutSource::RefreshDirty() {
     Window->setProperty("documentDirty", Document and
-        (Document->Keys != SavedDocument.Keys or Document->EightLevelAlphabetic != SavedDocument.EightLevelAlphabetic));
+        (Document->Name != SavedDocument.Name or Document->Keys != SavedDocument.Keys or
+         Document->EightLevelAlphabetic != SavedDocument.EightLevelAlphabetic));
 }

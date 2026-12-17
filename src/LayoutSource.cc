@@ -161,7 +161,8 @@ void xkbmk::LayoutSource::LoadDocument(LayoutSnapshot Snapshot) {
     ExportPath.clear();
     OriginalPath.clear();
     Window->setProperty("keyboardKeys", MakeLegends(*Document));
-    Show(Document->Name);
+    Window->setProperty("layoutName", Document->Name);
+    Show({});
     Window->setProperty("layoutLoaded", true);
 }
 

@@ -1,6 +1,7 @@
 #include "Editor.hh"
 #include "LayoutSource.hh"
 
+#include <QFontDatabase>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QScreen>
@@ -31,6 +32,8 @@ auto xkbmk::Editor::Run(char* ProgramName, bool EditorMode) -> int {
     LayoutSource Source{EditorMode, Context};
     QQmlApplicationEngine Engine;
     Engine.setInitialProperties({
+        {"fontFamilies", QFontDatabase::families()},
+        {"keyboardFont", LayoutSource::KeyboardFont()},
         {"keyboardKeys", EditorMode ? QVariantList{} : MakeLegends()},
         {"editorMode", EditorMode},
         {"layoutSource", QVariant::fromValue(static_cast<QObject*>(&Source))},

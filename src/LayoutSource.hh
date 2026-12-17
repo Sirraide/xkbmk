@@ -30,6 +30,10 @@ public:
     Q_INVOKABLE void ConfirmFile(bool ChooseAnother);
     Q_INVOKABLE void OpenGroup(int GroupIndex);
 
+    Q_INVOKABLE void SetLayoutName(const QString& Name);
+    Q_INVOKABLE void SetKeyboardFont(const QString& Family);
+    static auto KeyboardFont() -> QString;
+
     Q_INVOKABLE auto BeginKeyEdit(int Index) -> QVariantList;
     Q_INVOKABLE auto ResetKeyEdit() -> QVariantList;
     Q_INVOKABLE auto DescribeCodepoint(const QString& Text) -> QVariantMap;

@@ -3,6 +3,7 @@ import QtQuick
 Item {
     id: board
     required property var keys
+    property string fontFamily: Theme.family
     property bool editingEnabled: false
     signal keyClicked(int index)
     property Item hoveredKey: null
@@ -55,7 +56,7 @@ Item {
                     minimumPixelSize: 1
                     text: cap.modelData.Legend
                     color: Theme.text
-                    font.family: Theme.family
+                    font.family: board.fontFamily
                     font.pixelSize: Math.max(9, board.unit * 0.22)
                 }
 
@@ -74,7 +75,7 @@ Item {
                         minimumPixelSize: 1
                         text: cap.modelData.Levels[index]
                         color: index === 0 ? Theme.text : Theme.secondary
-                        font.family: Theme.family
+                        font.family: board.fontFamily
                         font.pixelSize: Math.max(8, board.unit * (columns > 2 ? 0.21 : 0.27))
                     }
                 }

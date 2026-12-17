@@ -6,6 +6,7 @@ Dialog {
     id: editor
     required property QtObject layoutSource
     property var rows: []
+    property string fontFamily: Theme.family
     modal: true
     title: qsTr("Edit Key")
     anchors.centerIn: parent
@@ -79,6 +80,7 @@ Dialog {
                     }
                     Label {
                         text: row.description.Characters || "—"
+                        font.family: editor.fontFamily
                         Layout.preferredWidth: 48
                         color: Theme.text
                     }
@@ -86,6 +88,7 @@ Dialog {
                         id: field
                         Layout.preferredWidth: 140
                         text: row.initialText
+                        font.family: editor.fontFamily
                         placeholderText: qsTr("Unassigned")
                         selectByMouse: true
                         rightPadding: clearButton.width + 6
