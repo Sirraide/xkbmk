@@ -6,8 +6,12 @@ todo.md
 
 ## Build files.
 /out/
+/out-release/
 /xkbmk
 /xkbmk.exe
 
 ## Valgrind.
 callgrind.out.*
+
+## Local symlink I use
+/xkbdisplay
