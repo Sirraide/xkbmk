@@ -233,63 +233,87 @@ auto xkbmk::FormatScalar(char32_t Scalar) -> QString {
     return Text;
 }
 
-auto xkbmk::MakeLegends(xkb_keymap* Map, unsigned Group) -> QVariantList {
-    auto* State = Map ? xkb_state_new(Map) : nullptr;
-    defer { if (State) xkb_state_unref(State); };
+auto xkbmk::CaptureLayout(xkb_keymap* Map, unsigned Group) -> LayoutSnapshot {
+    auto Geometry = Ansi104();
+    LayoutSnapshot Snapshot{.Name = {}, .Keys = decltype(LayoutSnapshot::Keys)(Geometry.size())};
+    if (not Map) return Snapshot;
 
-    // Set the group so XKB can resolve per-key fallback before reading all levels.
-    if (State) xkb_state_update_mask(State, 0, 0, 0, 0, 0, Group);
+    auto* State = xkb_state_new(Map);
+    if (not State) return Snapshot;
+    defer { xkb_state_unref(State); };
+
+    // Resolve the effective group for each physical key before copying its levels.
+    xkb_state_update_mask(State, 0, 0, 0, 0, 0, Group);
+    Snapshot.Name = QString::fromUtf8(xkb_keymap_layout_get_name(Map, Group));
+    if (Snapshot.Name.isEmpty()) Snapshot.Name = QStringLiteral("Layout %1").arg(Group + 1);
+
+    for (std::size_t Index = 0; Index < Geometry.size(); ++Index) {
+        auto Code = xkb_keymap_key_by_name(Map, Geometry[Index].Name.data());
+        if (Code == XKB_KEYCODE_INVALID) continue;
+        auto Layout = xkb_state_key_get_layout(State, Code);
+        if (Layout == XKB_LAYOUT_INVALID) continue;
+
+        auto Count = std::min(8u, xkb_keymap_num_levels_for_key(Map, Code, Layout));
+        auto& Levels = Snapshot.Keys[Index];
+        Levels.resize(Count);
+        for (unsigned Level = 0; Level < Count; ++Level) {
+            const xkb_keysym_t* Symbols = nullptr;
+            auto SymbolCount = xkb_keymap_key_get_syms_by_level(Map, Code, Layout, Level, &Symbols);
+            if (SymbolCount > 0) Levels[Level].assign(Symbols, Symbols + SymbolCount);
+        }
+    }
+
+    return Snapshot;
+}
+
+auto xkbmk::MakeLegends(xkb_keymap* Map, unsigned Group) -> QVariantList {
+    return MakeLegends(CaptureLayout(Map, Group));
+}
+
+auto xkbmk::MakeLegends(const LayoutSnapshot& Layout) -> QVariantList {
+    auto Geometry = Ansi104();
+    Assert(Layout.Keys.size() == Geometry.size());
 
     QVariantList Result;
-    for (const auto& Key : Ansi104()) {
+    for (std::size_t Index = 0; Index < Geometry.size(); ++Index) {
+        const auto& Key = Geometry[Index];
         QStringList Levels;
         QVariantList Details;
         auto ShowAssignments = Key.Legend.empty();
-        if (State) {
-            auto Code = xkb_keymap_key_by_name(Map, Key.Name.data());
-            if (Code != XKB_KEYCODE_INVALID) {
-                auto Layout = xkb_state_key_get_layout(State, Code);
-                if (Layout != XKB_LAYOUT_INVALID) {
-                    auto Count = std::min(8u, xkb_keymap_num_levels_for_key(Map, Code, Layout));
-                    for (unsigned Level = 0; Level < Count; ++Level) {
-                        const xkb_keysym_t* Symbols = nullptr;
-                        auto SymbolCount = xkb_keymap_key_get_syms_by_level(Map, Code, Layout, Level, &Symbols);
-                        QStringList Labels, Codepoints, Names;
-                        for (int Index = 0; Index < SymbolCount; ++Index) {
-                            auto Symbol = Symbols[Index];
-                            if (Symbol == XKB_KEY_NoSymbol) continue;
 
-                            auto Scalar = DeadKeyScalar(Symbol);
-                            if (not Scalar) Scalar = xkb_keysym_to_utf32(Symbol);
-                            auto Label = SymbolLegend(Symbol, Scalar);
-                            Labels.append(Label);
+        for (const auto& Symbols : Layout.Keys[Index]) {
+            QStringList Labels, Codepoints, Names;
+            for (auto Symbol : Symbols) {
+                if (Symbol == XKB_KEY_NoSymbol) continue;
 
-                            // Show Unicode and level selectors even on keys with a fixed legend.
-                            ShowAssignments |=
-                                (Scalar and c32{Scalar}.category() != text::CharCategory::ControlChar) or
-                                Symbol == XKB_KEY_ISO_Level3_Shift or
-                                Symbol == XKB_KEY_ISO_Level5_Shift;
+                auto Scalar = DeadKeyScalar(Symbol);
+                if (not Scalar) Scalar = xkb_keysym_to_utf32(Symbol);
+                auto Label = SymbolLegend(Symbol, Scalar);
+                Labels.append(Label);
 
-                            auto Name = KeysymName(Symbol);
-                            auto Codepoint = QStringLiteral("—");
-                            if (Scalar) {
-                                Codepoint = QString::fromStdString(std::format("U+{:04X}", static_cast<u32>(Scalar)));
-                                if (auto UnicodeName = c32{Scalar}.name())
-                                    Name = QString::fromStdString(UnicodeName.value());
-                            }
-                            Codepoints.append(Codepoint);
-                            Names.append(Name);
-                        }
+                // Show Unicode and level selectors even on keys with a fixed legend.
+                ShowAssignments |=
+                    (Scalar and c32{Scalar}.category() != text::CharCategory::ControlChar) or
+                    Symbol == XKB_KEY_ISO_Level3_Shift or
+                    Symbol == XKB_KEY_ISO_Level5_Shift;
 
-                        Levels.append(Labels.join(QChar{u' '}));
-                        Details.append(QVariantMap{
-                            {"Characters", Labels.join(QChar{u'\n'})},
-                            {"Codepoints", Codepoints.join(QChar{u'\n'})},
-                            {"Names", Names.join(QChar{u'\n'})},
-                        });
-                    }
+                auto Name = KeysymName(Symbol);
+                auto Codepoint = QStringLiteral("—");
+                if (Scalar) {
+                    Codepoint = QString::fromStdString(std::format("U+{:04X}", static_cast<u32>(Scalar)));
+                    if (auto UnicodeName = c32{Scalar}.name())
+                        Name = QString::fromStdString(UnicodeName.value());
                 }
+                Codepoints.append(Codepoint);
+                Names.append(Name);
             }
+
+            Levels.append(Labels.join(QChar{u' '}));
+            Details.append(QVariantMap{
+                {"Characters", Labels.join(QChar{u'\n'})},
+                {"Codepoints", Codepoints.join(QChar{u'\n'})},
+                {"Names", Names.join(QChar{u'\n'})},
+            });
         }
 
         Result.append(QVariantMap{

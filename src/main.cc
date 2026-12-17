@@ -40,7 +40,11 @@ auto ReadKeymap(xkb_context* Context, uint32_t Format, int Fd, uint32_t Size) ->
     return Map;
 }
 
-struct Preview {
+struct LayoutSource : QObject {
+    LIBBASE_IMMOVABLE(LayoutSource);
+    Q_OBJECT
+
+public:
     // A Wayland seat groups input devices for one user, such as a keyboard and pointer.
     struct Seat {
         uint32_t Name;
@@ -48,23 +52,49 @@ struct Preview {
         bool HasKeyboard = false;
     };
 
-    QObject& Window;
+    QObject* Window = nullptr;
     xkb_context* Context;
     wl_registry* Registry = nullptr;
     wl_keyboard* Keyboard = nullptr;
-    std::vector<Seat> Seats;
-    std::optional<std::size_t> Active;
     xkb_keymap* Map = nullptr;
+    std::vector<Seat> Seats;
+    std::optional<LayoutSnapshot> Document;
+    std::optional<std::size_t> Active;
     std::optional<unsigned> Group;
     bool Focused = false;
     bool PublishedFocus = false;
+    bool EditorMode;
 
-    Preview(QObject& Window, xkb_context* Context) : Window(Window), Context(Context) {}
+    LayoutSource(bool EditorMode, xkb_context* Context) : Context(Context), EditorMode(EditorMode) {}
+    ~LayoutSource() override { Stop(); }
 
-    ~Preview() {
+    void Stop() {
         DropKeyboard();
         for (auto& Seat : Seats) ReleaseSeat(Seat.Handle);
+        Seats.clear();
         if (Registry) wl_registry_destroy(Registry);
+        Registry = nullptr;
+    }
+
+    Q_INVOKABLE void UseCurrentLayout() {
+        if (
+            not EditorMode or
+            Document or
+            not Window->property("currentLayoutAvailable").toBool()
+        ) return;
+
+        auto Snapshot = CaptureLayout(Map, Group.value_or(0));
+        if (Snapshot.Name.isEmpty()) {
+            Show(QStringLiteral("Could not copy the current layout."), true);
+            return;
+        }
+
+        // Stop listening once the editor owns a copy of the selected group.
+        Document.emplace(std::move(Snapshot));
+        Stop();
+        Window->setProperty("keyboardKeys", MakeLegends(*Document));
+        Show(Document->Name);
+        Window->setProperty("layoutLoaded", true);
     }
 
     static void ReleaseSeat(wl_seat* Handle) {
@@ -91,8 +121,11 @@ struct Preview {
     }
 
     void Show(QString Status, bool Clear = false) {
-        Window.setProperty("layoutStatus", std::move(Status));
-        if (Clear) Window.setProperty("keyboardKeys", MakeLegends());
+        Window->setProperty("layoutStatus", std::move(Status));
+        if (Clear) {
+            if (EditorMode) Window->setProperty("currentLayoutAvailable", false);
+            else Window->setProperty("keyboardKeys", MakeLegends());
+        }
     }
 
     void Refresh() {
@@ -105,17 +138,24 @@ struct Preview {
             return;
         }
 
+        if (EditorMode) {
+            auto Available = Count == 1 or Focused;
+            Window->setProperty("currentLayoutAvailable", Available);
+            Show(Available ? QString{} : QStringLiteral("Focus the editor to read the current layout."));
+            return;
+        }
+
         auto Index = Group.value_or(0);
         auto Name = QString::fromUtf8(xkb_keymap_layout_get_name(Map, Index));
         if (Name.isEmpty()) Name = QStringLiteral("Layout %1").arg(Index + 1);
         Show(Focused ? Name : QStringLiteral("Last observed: %1").arg(Name));
-        Window.setProperty("keyboardKeys", MakeLegends(Map, Index));
+        Window->setProperty("keyboardKeys", MakeLegends(Map, Index));
     }
 
     void SelectSeat() {
         static constexpr wl_keyboard_listener Listener{
             .keymap = [](void* Data, wl_keyboard*, uint32_t Format, int32_t Fd, uint32_t Size) {
-                auto& Self = *static_cast<Preview*>(Data);
+                auto& Self = *static_cast<LayoutSource*>(Data);
                 auto NewMap = ReadKeymap(Self.Context, Format, Fd, Size);
 
                 if (Self.Map) xkb_keymap_unref(Self.Map);
@@ -127,10 +167,16 @@ struct Preview {
 
             // Enter and leave report when a window gains or loses keyboard focus.
             .enter = [](void* Data, wl_keyboard*, uint32_t, wl_surface*, wl_array*) {
-                static_cast<Preview*>(Data)->Focused = true;
+                auto& Self = *static_cast<LayoutSource*>(Data);
+                Self.Focused = true;
+                if (Self.EditorMode) {
+                    // Wait for the group that follows this focus event.
+                    Self.Group.reset();
+                    Self.Refresh();
+                }
             },
             .leave = [](void* Data, wl_keyboard*, uint32_t, wl_surface*) {
-                auto& Self = *static_cast<Preview*>(Data);
+                auto& Self = *static_cast<LayoutSource*>(Data);
                 Self.Focused = false;
                 Self.PublishedFocus = false;
                 Self.Refresh();
@@ -141,7 +187,7 @@ struct Preview {
 
             // The modifiers event carries the active XKB group alongside the modifier masks.
             .modifiers = [](void* Data, wl_keyboard*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t Group) {
-                auto& Self = *static_cast<Preview*>(Data);
+                auto& Self = *static_cast<LayoutSource*>(Data);
                 if (Self.Group == Group and Self.Focused == Self.PublishedFocus) return;
 
                 Self.Group = Group;
@@ -170,14 +216,14 @@ struct Preview {
             .global = [](void* Data, wl_registry* Registry, uint32_t Name, const char* Interface, uint32_t Version) {
                 if (std::string_view{Interface} != wl_seat_interface.name) return;
 
-                auto& Self = *static_cast<Preview*>(Data);
+                auto& Self = *static_cast<LayoutSource*>(Data);
                 auto* Handle = static_cast<wl_seat*>(wl_registry_bind(Registry, Name, &wl_seat_interface, std::min(Version, 5u)));
                 Self.Seats.push_back({Name, Handle});
 
                 // Seat capabilities report whether a keyboard is currently available.
                 static constexpr wl_seat_listener SeatListener{
                     .capabilities = [](void* Data, wl_seat* Handle, uint32_t Capabilities) {
-                        auto& Self = *static_cast<Preview*>(Data);
+                        auto& Self = *static_cast<LayoutSource*>(Data);
                         auto Entry = rgs::find(Self.Seats, Handle, &Seat::Handle);
                         Assert(Entry != Self.Seats.end());
 
@@ -190,7 +236,7 @@ struct Preview {
                 wl_seat_add_listener(Handle, &SeatListener, Data);
             },
             .global_remove = [](void* Data, wl_registry*, uint32_t Name) {
-                auto& Self = *static_cast<Preview*>(Data);
+                auto& Self = *static_cast<LayoutSource*>(Data);
                 auto Entry = rgs::find(Self.Seats, Name, &Seat::Name);
                 if (Entry == Self.Seats.end()) return;
 
@@ -222,10 +268,7 @@ int main(int Argc, char** Argv) {
         std::exit(2);
     });
 
-    if (not Parsed.get<"--preview">()) {
-        std::println("Usage: xkbmk --preview");
-        return 0;
-    }
+    auto EditorMode = not Parsed.get<"--preview">();
 
     int QtArgc = 1;
     char* QtArgv[]{Argv[0], nullptr};
@@ -244,24 +287,29 @@ int main(int Argc, char** Argv) {
         PreviewSize = PreviewSize.boundedTo(Available);
     }
 
+    LayoutSource Source{EditorMode, Context};
     QQmlApplicationEngine Engine;
     Engine.setInitialProperties({
-        {"keyboardKeys", MakeLegends()},
+        {"keyboardKeys", EditorMode ? QVariantList{} : MakeLegends()},
+        {"editorMode", EditorMode},
+        {"layoutSource", QVariant::fromValue(static_cast<QObject*>(&Source))},
         {"width", PreviewSize.width()},
         {"height", PreviewSize.height()},
     });
     Engine.load(QUrl{QStringLiteral("qrc:/qt/qml/Xkbmk/Preview.qml")});
     if (Engine.rootObjects().isEmpty()) return 1;
 
-    Preview View{*Engine.rootObjects().front(), Context};
+    Source.Window = Engine.rootObjects().front();
 
 #if QT_CONFIG(wayland)
     // Reuse Qt’s Wayland connection so keyboard focus events refer to our window.
     if (auto* Native = App.nativeInterface<QNativeInterface::QWaylandApplication>())
-        View.Start(Native->display());
+        Source.Start(Native->display());
     else
 #endif
-        View.Show(QStringLiteral("A native Wayland session is required."));
+        Source.Show(QStringLiteral("A native Wayland session is required."));
 
     return App.exec();
 }
+
+#include "main.moc"
