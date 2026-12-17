@@ -115,70 +115,80 @@ constexpr Key Ansi104Keys[]{
 };
 static_assert(std::size(Ansi104Keys) == 104);
 
-auto SymbolLegend(xkb_keysym_t Symbol) -> QString {
+auto DeadKeyScalar(xkb_keysym_t Symbol) -> char32_t {
     // Map dead keysyms to Unicode scalars because XKB’s Unicode conversion returns zero for them.
     switch (Symbol) {
-        case XKB_KEY_NoSymbol: return {};
-        case XKB_KEY_dead_grave: return FormatScalar(U'\u0300');
-        case XKB_KEY_dead_acute: return FormatScalar(U'\u0301');
-        case XKB_KEY_dead_circumflex: return FormatScalar(U'\u0302');
-        case XKB_KEY_dead_tilde: return FormatScalar(U'\u0303');
-        case XKB_KEY_dead_macron: return FormatScalar(U'\u0304');
-        case XKB_KEY_dead_breve: return FormatScalar(U'\u0306');
-        case XKB_KEY_dead_abovedot: return FormatScalar(U'\u0307');
-        case XKB_KEY_dead_diaeresis: return FormatScalar(U'\u0308');
-        case XKB_KEY_dead_abovering: return FormatScalar(U'\u030a');
-        case XKB_KEY_dead_doubleacute: return FormatScalar(U'\u030b');
-        case XKB_KEY_dead_caron: return FormatScalar(U'\u030c');
-        case XKB_KEY_dead_cedilla: return FormatScalar(U'\u0327');
-        case XKB_KEY_dead_ogonek: return FormatScalar(U'\u0328');
-        case XKB_KEY_dead_iota: return FormatScalar(U'\u0345');
-        case XKB_KEY_dead_voiced_sound: return FormatScalar(U'\u3099');
-        case XKB_KEY_dead_semivoiced_sound: return FormatScalar(U'\u309a');
-        case XKB_KEY_dead_belowdot: return FormatScalar(U'\u0323');
-        case XKB_KEY_dead_hook: return FormatScalar(U'\u0309');
-        case XKB_KEY_dead_horn: return FormatScalar(U'\u031b');
-        case XKB_KEY_dead_stroke: return FormatScalar(U'\u0335');
-        case XKB_KEY_dead_abovecomma: return FormatScalar(U'\u0313');
-        case XKB_KEY_dead_abovereversedcomma: return FormatScalar(U'\u0314');
-        case XKB_KEY_dead_doublegrave: return FormatScalar(U'\u030f');
-        case XKB_KEY_dead_belowring: return FormatScalar(U'\u0325');
-        case XKB_KEY_dead_belowmacron: return FormatScalar(U'\u0331');
-        case XKB_KEY_dead_belowcircumflex: return FormatScalar(U'\u032d');
-        case XKB_KEY_dead_belowtilde: return FormatScalar(U'\u0330');
-        case XKB_KEY_dead_belowbreve: return FormatScalar(U'\u032e');
-        case XKB_KEY_dead_belowdiaeresis: return FormatScalar(U'\u0324');
-        case XKB_KEY_dead_invertedbreve: return FormatScalar(U'\u0311');
-        case XKB_KEY_dead_belowcomma: return FormatScalar(U'\u0326');
-        case XKB_KEY_dead_currency: return FormatScalar(U'\u00a4');
-        case XKB_KEY_dead_lowline: return FormatScalar(U'\u0332');
-        case XKB_KEY_dead_aboveverticalline: return FormatScalar(U'\u030d');
-        case XKB_KEY_dead_belowverticalline: return FormatScalar(U'\u0329');
-        case XKB_KEY_dead_longsolidusoverlay: return FormatScalar(U'\u0338');
-        case XKB_KEY_dead_small_schwa: return FormatScalar(U'\u0259');
-        case XKB_KEY_dead_capital_schwa: return FormatScalar(U'\u018f');
-        case XKB_KEY_dead_a: return FormatScalar(U'a');
-        case XKB_KEY_dead_A: return FormatScalar(U'A');
-        case XKB_KEY_dead_e: return FormatScalar(U'e');
-        case XKB_KEY_dead_E: return FormatScalar(U'E');
-        case XKB_KEY_dead_i: return FormatScalar(U'i');
-        case XKB_KEY_dead_I: return FormatScalar(U'I');
-        case XKB_KEY_dead_o: return FormatScalar(U'o');
-        case XKB_KEY_dead_O: return FormatScalar(U'O');
-        case XKB_KEY_dead_u: return FormatScalar(U'u');
-        case XKB_KEY_dead_U: return FormatScalar(U'U');
-        case XKB_KEY_dead_greek: return QStringLiteral("Greek");
+        case XKB_KEY_dead_grave: return U'\u0300';
+        case XKB_KEY_dead_acute: return U'\u0301';
+        case XKB_KEY_dead_circumflex: return U'\u0302';
+        case XKB_KEY_dead_tilde: return U'\u0303';
+        case XKB_KEY_dead_macron: return U'\u0304';
+        case XKB_KEY_dead_breve: return U'\u0306';
+        case XKB_KEY_dead_abovedot: return U'\u0307';
+        case XKB_KEY_dead_diaeresis: return U'\u0308';
+        case XKB_KEY_dead_abovering: return U'\u030a';
+        case XKB_KEY_dead_doubleacute: return U'\u030b';
+        case XKB_KEY_dead_caron: return U'\u030c';
+        case XKB_KEY_dead_cedilla: return U'\u0327';
+        case XKB_KEY_dead_ogonek: return U'\u0328';
+        case XKB_KEY_dead_iota: return U'\u0345';
+        case XKB_KEY_dead_voiced_sound: return U'\u3099';
+        case XKB_KEY_dead_semivoiced_sound: return U'\u309a';
+        case XKB_KEY_dead_belowdot: return U'\u0323';
+        case XKB_KEY_dead_hook: return U'\u0309';
+        case XKB_KEY_dead_horn: return U'\u031b';
+        case XKB_KEY_dead_stroke: return U'\u0335';
+        case XKB_KEY_dead_abovecomma: return U'\u0313';
+        case XKB_KEY_dead_abovereversedcomma: return U'\u0314';
+        case XKB_KEY_dead_doublegrave: return U'\u030f';
+        case XKB_KEY_dead_belowring: return U'\u0325';
+        case XKB_KEY_dead_belowmacron: return U'\u0331';
+        case XKB_KEY_dead_belowcircumflex: return U'\u032d';
+        case XKB_KEY_dead_belowtilde: return U'\u0330';
+        case XKB_KEY_dead_belowbreve: return U'\u032e';
+        case XKB_KEY_dead_belowdiaeresis: return U'\u0324';
+        case XKB_KEY_dead_invertedbreve: return U'\u0311';
+        case XKB_KEY_dead_belowcomma: return U'\u0326';
+        case XKB_KEY_dead_currency: return U'\u00a4';
+        case XKB_KEY_dead_lowline: return U'\u0332';
+        case XKB_KEY_dead_aboveverticalline: return U'\u030d';
+        case XKB_KEY_dead_belowverticalline: return U'\u0329';
+        case XKB_KEY_dead_longsolidusoverlay: return U'\u0338';
+        case XKB_KEY_dead_small_schwa: return U'\u0259';
+        case XKB_KEY_dead_capital_schwa: return U'\u018f';
+        case XKB_KEY_dead_a: return U'a';
+        case XKB_KEY_dead_A: return U'A';
+        case XKB_KEY_dead_e: return U'e';
+        case XKB_KEY_dead_E: return U'E';
+        case XKB_KEY_dead_i: return U'i';
+        case XKB_KEY_dead_I: return U'I';
+        case XKB_KEY_dead_o: return U'o';
+        case XKB_KEY_dead_O: return U'O';
+        case XKB_KEY_dead_u: return U'u';
+        case XKB_KEY_dead_U: return U'U';
 #ifdef XKB_KEY_dead_hamza
-        case XKB_KEY_dead_hamza: return FormatScalar(U'\u0654');
+        case XKB_KEY_dead_hamza: return U'\u0654';
 #endif
 #ifdef XKB_KEY_dead_apostrophe
-        case XKB_KEY_dead_apostrophe: return FormatScalar(U'\u0027');
+        case XKB_KEY_dead_apostrophe: return U'\u0027';
 #endif
-        default: break;
+        default: return 0;
     }
+}
+
+auto KeysymName(xkb_keysym_t Symbol) -> QString {
+    char Name[128]{};
+    auto Length = xkb_keysym_get_name(Symbol, Name, sizeof Name);
+    return Length > 0 and static_cast<std::size_t>(Length) < sizeof Name
+        ? QString::fromLatin1(Name, Length)
+        : QString{};
+}
+
+auto SymbolLegend(xkb_keysym_t Symbol, char32_t Scalar) -> QString {
+    if (Symbol == XKB_KEY_NoSymbol) return {};
+    if (Symbol == XKB_KEY_dead_greek) return QStringLiteral("Greek");
 
     // Give invisible spaces visible legends and render other printable scalars directly.
-    auto Scalar = xkb_keysym_to_utf32(Symbol);
     if (Scalar == U' ') return QStringLiteral("␠");
     if (Scalar == U'\u00a0') return QStringLiteral("NBSP");
     if (Scalar == U'\u202f') return QStringLiteral("NNBSP");
@@ -203,9 +213,7 @@ auto SymbolLegend(xkb_keysym_t Symbol) -> QString {
         default: break;
     }
 
-    char Name[128]{};
-    auto Length = xkb_keysym_get_name(Symbol, Name, sizeof Name);
-    return Length > 0 ? QString::fromLatin1(Name).remove(QStringLiteral("KP_")) : QString{};
+    return KeysymName(Symbol).remove(QStringLiteral("KP_"));
 }
 }
 
@@ -235,6 +243,7 @@ auto xkbmk::MakeLegends(xkb_keymap* Map, unsigned Group) -> QVariantList {
     QVariantList Result;
     for (const auto& Key : Ansi104()) {
         QStringList Levels;
+        QVariantList Details;
         auto ShowAssignments = Key.Legend.empty();
         if (State) {
             auto Code = xkb_keymap_key_by_name(Map, Key.Name.data());
@@ -245,20 +254,39 @@ auto xkbmk::MakeLegends(xkb_keymap* Map, unsigned Group) -> QVariantList {
                     for (unsigned Level = 0; Level < Count; ++Level) {
                         const xkb_keysym_t* Symbols = nullptr;
                         auto SymbolCount = xkb_keymap_key_get_syms_by_level(Map, Code, Layout, Level, &Symbols);
-                        QStringList Labels;
+                        QStringList Labels, Codepoints, Names;
                         for (int Index = 0; Index < SymbolCount; ++Index) {
                             auto Symbol = Symbols[Index];
-                            auto Scalar = xkb_keysym_to_utf32(Symbol);
+                            if (Symbol == XKB_KEY_NoSymbol) continue;
+
+                            auto Scalar = DeadKeyScalar(Symbol);
+                            if (not Scalar) Scalar = xkb_keysym_to_utf32(Symbol);
+                            auto Label = SymbolLegend(Symbol, Scalar);
+                            Labels.append(Label);
 
                             // Show Unicode and level selectors even on keys with a fixed legend.
                             ShowAssignments |=
                                 (Scalar and c32{Scalar}.category() != text::CharCategory::ControlChar) or
                                 Symbol == XKB_KEY_ISO_Level3_Shift or
                                 Symbol == XKB_KEY_ISO_Level5_Shift;
-                            Labels.append(SymbolLegend(Symbol));
+
+                            auto Name = KeysymName(Symbol);
+                            auto Codepoint = QStringLiteral("—");
+                            if (Scalar) {
+                                Codepoint = QString::fromStdString(std::format("U+{:04X}", static_cast<u32>(Scalar)));
+                                if (auto UnicodeName = c32{Scalar}.name())
+                                    Name = QString::fromStdString(UnicodeName.value());
+                            }
+                            Codepoints.append(Codepoint);
+                            Names.append(Name);
                         }
 
                         Levels.append(Labels.join(QChar{u' '}));
+                        Details.append(QVariantMap{
+                            {"Characters", Labels.join(QChar{u'\n'})},
+                            {"Codepoints", Codepoints.join(QChar{u'\n'})},
+                            {"Names", Names.join(QChar{u'\n'})},
+                        });
                     }
                 }
             }
@@ -271,6 +299,7 @@ auto xkbmk::MakeLegends(xkb_keymap* Map, unsigned Group) -> QVariantList {
             {"Height", Key.Height},
             {"Legend", ShowAssignments ? QString{} : QString::fromUtf8(Key.Legend)},
             {"Levels", ShowAssignments ? Levels : QStringList{}},
+            {"Details", Key.Legend.empty() ? Details : QVariantList{}},
         });
     }
     return Result;

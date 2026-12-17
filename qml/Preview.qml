@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 
 Window {
     id: window
@@ -22,11 +23,67 @@ Window {
     }
 
     Keyboard {
+        id: keyboard
         anchors.top: status.bottom
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.margins: 16
         keys: window.keyboardKeys
+    }
+
+    Rectangle {
+        id: details
+        objectName: "LevelDetails"
+        readonly property var rows: keyboard.hoveredData ? keyboard.hoveredData.Details : []
+        visible: rows.length > 0
+        x: keyboard.hoveredOnLeft ? window.width - width - 16 : 16
+        y: 16
+        width: Math.min(content.implicitWidth + 20, window.width - 32)
+        height: content.implicitHeight + 20
+        radius: 6
+        color: Theme.overlay
+        border.color: Theme.border
+
+        ColumnLayout {
+            id: content
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 10
+            spacing: 3
+
+            Repeater {
+                model: details.rows
+                RowLayout {
+                    id: levelRow
+                    required property int index
+                    required property var modelData
+                    Layout.fillWidth: true
+                    spacing: 10
+
+                    Repeater {
+                        model: [
+                            { text: String(levelRow.index + 1), width: 22 },
+                            { text: levelRow.modelData.Characters || "—", width: 42 },
+                            { text: levelRow.modelData.Codepoints || "—", width: 76 },
+                            { text: levelRow.modelData.Names || qsTr("Unassigned"), width: 0 }
+                        ]
+                        Text {
+                            required property var modelData
+                            Layout.preferredWidth: modelData.width || implicitWidth
+                            Layout.fillWidth: modelData.width === 0
+                            Layout.alignment: Qt.AlignTop
+                            fontSizeMode: Text.HorizontalFit
+                            minimumPixelSize: 1
+                            text: modelData.text
+                            color: Theme.text
+                            font.family: Theme.family
+                            font.pixelSize: 13
+                        }
+                    }
+                }
+            }
+        }
     }
 }

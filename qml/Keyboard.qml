@@ -3,6 +3,11 @@ import QtQuick
 Item {
     id: board
     required property var keys
+    property Item hoveredKey: null
+    readonly property var hoveredData: hoveredKey ? hoveredKey.modelData : null
+    readonly property bool hoveredOnLeft: hoveredKey
+        ? hoveredKey.mapToItem(board, hoveredKey.width / 2, 0).x < width / 2
+        : false
     readonly property real unit: Math.min(width / 22.5, height / 6.5)
 
     Item {
@@ -24,6 +29,15 @@ Item {
                 border.color: Theme.border
                 Accessible.role: Accessible.StaticText
                 Accessible.name: modelData.Legend || modelData.Levels.filter(Symbol => Symbol.length).join(", ")
+
+                HoverHandler {
+                    onHoveredChanged: {
+                        if (hovered)
+                            board.hoveredKey = cap
+                        else if (board.hoveredKey === cap)
+                            board.hoveredKey = null
+                    }
+                }
 
                 Text {
                     anchors.centerIn: parent
