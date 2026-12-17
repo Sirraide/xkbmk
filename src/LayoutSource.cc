@@ -42,7 +42,10 @@ auto ReadKeymap(xkb_context* Context, uint32_t Format, int Fd, uint32_t Size) ->
 }
 
 xkbmk::LayoutSource::LayoutSource(bool EditorMode, xkb_context* Context) : Context(Context), EditorMode(EditorMode) {}
-xkbmk::LayoutSource::~LayoutSource() { Stop(); }
+xkbmk::LayoutSource::~LayoutSource() {
+    Stop();
+    if (ImportedMap) xkb_keymap_unref(ImportedMap);
+}
 
 void xkbmk::LayoutSource::Stop() {
     DropKeyboard();
@@ -55,7 +58,6 @@ void xkbmk::LayoutSource::Stop() {
 void xkbmk::LayoutSource::UseCurrentLayout() {
     if (
         not EditorMode or
-        Document or
         not Window->property("currentLayoutAvailable").toBool()
     ) return;
 
@@ -121,7 +123,7 @@ auto xkbmk::LayoutSource::SystemLayouts() const -> QVariantList {
 }
 
 auto xkbmk::LayoutSource::OpenSystemLayout(const QString& Layout, const QString& Variant) -> QString {
-    if (not EditorMode or Document or Layout.isEmpty()) return QStringLiteral("Choose a system layout.");
+    if (not EditorMode or Layout.isEmpty()) return QStringLiteral("Choose a system layout.");
 
     auto LayoutName = Layout.toUtf8();
     auto VariantName = Variant.toUtf8();
@@ -144,9 +146,16 @@ auto xkbmk::LayoutSource::OpenSystemLayout(const QString& Layout, const QString&
 }
 
 void xkbmk::LayoutSource::LoadDocument(LayoutSnapshot Snapshot) {
-    // Stop listening once the editor owns a copy of the selected group.
+    auto Geometry = Ansi104();
+    Assert(Snapshot.Keys.size() == Geometry.size());
+    for (std::size_t Index = 0; Index < Geometry.size(); ++Index)
+        if (not Geometry[Index].IsCharacterKey())
+            Snapshot.Keys[Index].clear();
+
     Document.emplace(std::move(Snapshot));
-    Stop();
+    SavePath.clear();
+    ExportPath.clear();
+    OriginalPath.clear();
     Window->setProperty("keyboardKeys", MakeLegends(*Document));
     Show(Document->Name);
     Window->setProperty("layoutLoaded", true);
@@ -176,7 +185,7 @@ void xkbmk::LayoutSource::DropKeyboard() {
 }
 
 void xkbmk::LayoutSource::Show(QString Status, bool Clear) {
-    Window->setProperty("layoutStatus", std::move(Status));
+    if (not EditorMode or not Document or not Clear) Window->setProperty("layoutStatus", std::move(Status));
     if (Clear) {
         if (EditorMode) Window->setProperty("currentLayoutAvailable", false);
         else Window->setProperty("keyboardKeys", MakeLegends());
@@ -196,7 +205,8 @@ void xkbmk::LayoutSource::Refresh() {
     if (EditorMode) {
         auto Available = Count == 1 or Focused;
         Window->setProperty("currentLayoutAvailable", Available);
-        Show(Available ? QString{} : QStringLiteral("Focus the editor to read the current layout."));
+        if (not Document)
+            Show(Available ? QString{} : QStringLiteral("Focus the editor to read the current layout."));
         return;
     }
 

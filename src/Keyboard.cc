@@ -1,8 +1,10 @@
 #include "Keyboard.hh"
 
+#include <array>
 #include <base/Text.hh>
 #include <QChar>
 #include <xkbcommon/xkbcommon.h>
+#include <xkbcommon/xkbcommon-names.h>
 
 using namespace xkbmk;
 
@@ -233,9 +235,32 @@ auto xkbmk::FormatScalar(char32_t Scalar) -> QString {
     return Text;
 }
 
+namespace {
+auto UsesAlphabeticEightLevels(xkb_keymap* Map, xkb_keycode_t Code, xkb_layout_index_t Layout) -> bool {
+    auto LockIndex = xkb_keymap_mod_get_index(Map, XKB_MOD_NAME_CAPS);
+    if (LockIndex >= std::numeric_limits<xkb_mod_mask_t>::digits) return false;
+    auto Lock = xkb_mod_mask_t{1} << LockIndex;
+
+    // An alphabetic type makes Caps Lock select the opposite member of every Shift pair.
+    for (unsigned Level = 0; Level < 8; ++Level) {
+        std::array<xkb_mod_mask_t, 32> Base{}, Partner{};
+        auto BaseCount = xkb_keymap_key_get_mods_for_level(Map, Code, Layout, Level, Base.data(), Base.size());
+        auto PartnerCount = xkb_keymap_key_get_mods_for_level(Map, Code, Layout, Level ^ 1u, Partner.data(), Partner.size());
+        auto Match = std::ranges::any_of(std::span{Base}.first(BaseCount), [&](auto Mask) {
+            return not (Mask & Lock) and
+                std::ranges::contains(std::span{Partner}.first(PartnerCount), Mask | Lock);
+        });
+        if (not Match) return false;
+    }
+    return true;
+}
+}
+
 auto xkbmk::CaptureLayout(xkb_keymap* Map, unsigned Group) -> LayoutSnapshot {
     auto Geometry = Ansi104();
-    LayoutSnapshot Snapshot{.Name = {}, .Keys = decltype(LayoutSnapshot::Keys)(Geometry.size())};
+    LayoutSnapshot Snapshot{};
+    Snapshot.Keys.resize(Geometry.size());
+    Snapshot.EightLevelAlphabetic.resize(Geometry.size());
     if (not Map) return Snapshot;
 
     auto* State = xkb_state_new(Map);
@@ -256,10 +281,20 @@ auto xkbmk::CaptureLayout(xkb_keymap* Map, unsigned Group) -> LayoutSnapshot {
         auto Count = std::min(8u, xkb_keymap_num_levels_for_key(Map, Code, Layout));
         auto& Levels = Snapshot.Keys[Index];
         Levels.resize(Count);
+        if (Count == 8 and Geometry[Index].IsCharacterKey())
+            Snapshot.EightLevelAlphabetic[Index] = UsesAlphabeticEightLevels(Map, Code, Layout);
         for (unsigned Level = 0; Level < Count; ++Level) {
             const xkb_keysym_t* Symbols = nullptr;
             auto SymbolCount = xkb_keymap_key_get_syms_by_level(Map, Code, Layout, Level, &Symbols);
-            if (SymbolCount > 0) Levels[Level].assign(Symbols, Symbols + SymbolCount);
+            if (SymbolCount <= 0) continue;
+            Levels[Level].assign(Symbols, Symbols + SymbolCount);
+            if (Level == 0) {
+                auto Name = QString::fromLatin1(Geometry[Index].Name);
+                if (Symbols[0] == XKB_KEY_ISO_Level3_Shift and Snapshot.Level3Selector.isEmpty())
+                    Snapshot.Level3Selector = Name;
+                if (Symbols[0] == XKB_KEY_ISO_Level5_Shift and Snapshot.Level5Selector.isEmpty())
+                    Snapshot.Level5Selector = Name;
+            }
         }
     }
 

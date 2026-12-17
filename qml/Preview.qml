@@ -9,6 +9,13 @@ Window {
     property bool layoutLoaded: false
     property bool currentLayoutAvailable: false
     property QtObject layoutSource
+    property bool fileBusy: false
+    property string confirmationPath
+    property bool confirmExport: false
+    property var importGroups: []
+
+    function showGroupPicker() { groupPicker.open() }
+    function showOverwritePrompt() { overwritePrompt.open() }
     readonly property bool showKeyboard: !editorMode || layoutLoaded
     property string layoutStatus: qsTr("Waiting for a Wayland keyboard…")
     visible: true
@@ -17,11 +24,55 @@ Window {
     minimumWidth: 790
     minimumHeight: 260
 
+    MenuBar {
+        id: menuBar
+        visible: window.editorMode
+        width: parent.width
+        palette.window: Theme.background
+        palette.windowText: Theme.text
+        Menu {
+            title: qsTr("&File")
+            enabled: !window.fileBusy
+            Action {
+                text: qsTr("Open File…")
+                shortcut: StandardKey.Open
+                enabled: window.editorMode && !window.fileBusy
+                onTriggered: window.layoutSource.OpenFile()
+            }
+            Action { text: qsTr("Open System Layout…"); onTriggered: picker.showLayouts() }
+            Action {
+                text: qsTr("Use Current Layout")
+                enabled: window.currentLayoutAvailable
+                onTriggered: window.layoutSource.UseCurrentLayout()
+            }
+            MenuSeparator {}
+            Action {
+                text: qsTr("Save")
+                shortcut: StandardKey.Save
+                enabled: window.editorMode && window.layoutLoaded && !window.fileBusy
+                onTriggered: window.layoutSource.Save(false)
+            }
+            Action {
+                text: qsTr("Save As…")
+                shortcut: StandardKey.SaveAs
+                enabled: window.editorMode && window.layoutLoaded && !window.fileBusy
+                onTriggered: window.layoutSource.Save(true)
+            }
+            Action {
+                text: qsTr("Export…")
+                enabled: window.layoutLoaded
+                onTriggered: window.layoutSource.Export()
+            }
+        }
+    }
+
     Text {
         id: status
-        anchors.top: parent.top
+        anchors.top: menuBar.visible ? menuBar.bottom : parent.top
         anchors.left: parent.left
         anchors.margins: 20
+        anchors.right: parent.right
+        wrapMode: Text.Wrap
         text: window.layoutStatus
         color: Theme.text
         font.family: Theme.family
@@ -54,17 +105,19 @@ Window {
 
         StartupButton {
             text: qsTr("Open File")
-            enabled: false
+            enabled: !window.fileBusy
+            onClicked: window.layoutSource.OpenFile()
         }
 
         StartupButton {
             text: qsTr("Open System Layout")
+            enabled: !window.fileBusy
             onClicked: picker.showLayouts()
         }
 
         StartupButton {
             text: qsTr("Use Current Layout")
-            enabled: window.currentLayoutAvailable
+            enabled: window.currentLayoutAvailable && !window.fileBusy
             onClicked: window.layoutSource.UseCurrentLayout()
         }
     }
@@ -73,6 +126,60 @@ Window {
         id: picker
         parent: Overlay.overlay
         layoutSource: window.layoutSource
+    }
+
+    Dialog {
+        id: overwritePrompt
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(510, parent.width - 32)
+        modal: true
+        title: window.confirmExport ? qsTr("Overwrite XKB Symbols?") : qsTr("Save to This File?")
+        palette.window: Theme.background
+        palette.windowText: Theme.text
+        contentItem: Label {
+            text: window.confirmationPath
+            wrapMode: Text.WrapAnywhere
+            color: Theme.text
+        }
+        footer: DialogButtonBox {
+            Button {
+                text: qsTr("Cancel")
+                onClicked: overwritePrompt.reject()
+            }
+            Button {
+                text: window.confirmExport ? qsTr("Choose Another Path…") : qsTr("Save As…")
+                onClicked: {
+                    overwritePrompt.close()
+                    window.layoutSource.ConfirmFile(true)
+                }
+            }
+            Button {
+                text: window.confirmExport ? qsTr("Overwrite") : qsTr("Save")
+                onClicked: {
+                    overwritePrompt.close()
+                    window.layoutSource.ConfirmFile(false)
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: groupPicker
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(450, parent.width - 32)
+        modal: true
+        title: qsTr("Choose an XKB Layout")
+        palette.window: Theme.background
+        palette.windowText: Theme.text
+        standardButtons: Dialog.Open | Dialog.Cancel
+        contentItem: ComboBox {
+            id: selectedGroup
+            model: window.importGroups
+        }
+        onAccepted: window.layoutSource.OpenGroup(selectedGroup.currentIndex)
+        onRejected: window.layoutSource.OpenGroup(-1)
     }
 
     Keyboard {

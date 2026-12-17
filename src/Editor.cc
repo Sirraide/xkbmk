@@ -13,6 +13,8 @@ auto xkbmk::Editor::Run(char* ProgramName, bool EditorMode) -> int {
     char* QtArgv[]{ProgramName, nullptr};
     if (not qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "wayland");
     QGuiApplication App(QtArgc, QtArgv);
+    App.setOrganizationName("xkbmk");
+    App.setApplicationName("xkbmk");
 
     auto* Context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
     if (not Context) return 1;

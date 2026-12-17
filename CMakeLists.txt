@@ -153,11 +153,17 @@ FetchContent_Declare(base
     GIT_TAG master
 )
 FetchContent_MakeAvailable(base)
+FetchContent_Declare(nlohmann_json
+    GIT_REPOSITORY https://github.com/nlohmann/json.git
+    GIT_TAG v3.12.0
+    FIND_PACKAGE_ARGS 3.12
+)
+FetchContent_MakeAvailable(nlohmann_json)
 
 ## ============================================================================
 ##  Executables and libraries.
 ## ============================================================================
-file(GLOB_RECURSE sources src/*.cc)
+file(GLOB_RECURSE sources CONFIGURE_DEPENDS src/*.cc)
 file(GLOB_RECURSE headers include/*.hh src/*.hh)
 
 ## Add the executable.
@@ -171,7 +177,7 @@ if (NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT CMAKE_CXX_COMPILER_ID STREQUAL
     message(FATAL_ERROR "xkbmk requires Linux and Clang")
 endif()
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Quick)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Quick DBus)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(Wayland REQUIRED IMPORTED_TARGET wayland-client)
 pkg_check_modules(Xkb REQUIRED IMPORTED_TARGET xkbcommon)
@@ -187,4 +193,4 @@ qt_add_qml_module(xkbmk URI Xkbmk RESOURCE_PREFIX /qt/qml QML_FILES
     qml/Theme.qml
     qml/SystemLayoutPicker.qml
 )
-target_link_libraries(xkbmk PRIVATE Qt6::Quick PkgConfig::Wayland PkgConfig::Xkb PkgConfig::XkbRegistry)
+target_link_libraries(xkbmk PRIVATE Qt6::Quick Qt6::DBus nlohmann_json::nlohmann_json PkgConfig::Wayland PkgConfig::Xkb PkgConfig::XkbRegistry)

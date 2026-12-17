@@ -24,6 +24,15 @@ public:
     Q_INVOKABLE auto SystemLayouts() const -> QVariantList;
     Q_INVOKABLE auto OpenSystemLayout(const QString& Layout, const QString& Variant) -> QString;
 
+    Q_INVOKABLE void OpenFile();
+    Q_INVOKABLE void Save(bool SaveAs = false);
+    Q_INVOKABLE void Export();
+    Q_INVOKABLE void ConfirmFile(bool ChooseAnother);
+    Q_INVOKABLE void OpenGroup(int GroupIndex);
+
+private slots:
+    void FileChosen(uint Response, const QVariantMap& Results);
+
 private:
     // A Wayland seat groups input devices for one user, such as a keyboard and pointer.
     struct Seat {
@@ -45,6 +54,14 @@ private:
     bool EditorMode;
 
     QObject* Window = nullptr;
+    QString SavePath, ExportPath, OriginalPath;
+    QString PendingOperation, RequestPath, ConfirmOperation, ConfirmPath;
+    xkb_keymap* ImportedMap = nullptr;
+
+    void ChooseFile(const QString& Operation);
+    void ReadFile(const QString& Path);
+    void WriteFile(const QString& Path, bool Exporting);
+    void AskToOverwrite(const QString& Operation, const QString& Path);
 
     void Stop();
     void LoadDocument(LayoutSnapshot Snapshot);

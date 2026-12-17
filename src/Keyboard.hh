@@ -16,11 +16,16 @@ struct Key {
     std::string_view Name;
     std::string_view Legend;
     double X, Y, Width = 1, Height = 1;
+
+    constexpr auto IsCharacterKey() const -> bool { return Legend.empty(); }
 };
 
 struct LayoutSnapshot {
     QString Name;
+    QString Level3Selector;
+    QString Level5Selector;
     std::vector<std::vector<std::vector<u32>>> Keys;
+    std::vector<bool> EightLevelAlphabetic;
 };
 
 auto CaptureLayout(xkb_keymap* Map, unsigned Group) -> LayoutSnapshot;
