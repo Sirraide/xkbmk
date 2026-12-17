@@ -125,7 +125,7 @@ Dialog {
                         }
                     }
                     Label {
-                        text: row.valid ? row.description.Names || "" : qsTr("Enter one Unicode code point")
+                        text: row.description.Error ?? row.description.Names ?? ""
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         wrapMode: Text.Wrap

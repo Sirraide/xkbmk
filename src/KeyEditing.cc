@@ -8,26 +8,32 @@
 using namespace xkbmk;
 
 namespace {
-auto ParseScalar(const QString& Text) -> std::optional<u32> {
+auto ParseScalar(const QString& Text) -> Result<u32> {
     if (Text.isEmpty()) return 0;
     u32 Scalar = 0;
     if (Text.startsWith(QStringLiteral("U+"), Qt::CaseInsensitive)) {
-        static const QRegularExpression Codepoint(QStringLiteral("^U\\+[0-9a-f]{1,6}$"),
+        static const QRegularExpression Codepoint(QStringLiteral("^U\\+[0-9a-f]+\\z"),
                                                   QRegularExpression::CaseInsensitiveOption);
-        if (not Codepoint.match(Text).hasMatch()) return std::nullopt;
-        Scalar = Text.mid(2).toUInt(nullptr, 16);
-    } else if (Text.size() == 1 and not Text.front().isSurrogate()) {
+        if (not Codepoint.match(Text).hasMatch()) return Error("Enter one Unicode code point.");
+        bool Parsed = false;
+        Scalar = Text.mid(2).toUInt(&Parsed, 16);
+        if (not Parsed) return Error("Invalid Unicode code point.");
+    } else if (Text.size() == 1) {
         Scalar = Text.front().unicode();
     } else if (Text.size() == 2 and Text.front().isHighSurrogate() and Text.back().isLowSurrogate()) {
         Scalar = QChar::surrogateToUcs4(Text.front(), Text.back());
     } else {
-        return std::nullopt;
+        return Error("Enter one Unicode code point.");
     }
 
-    if (not Scalar or Scalar > 0x10ffff or (Scalar >= 0xd800 and Scalar <= 0xdfff))
-        return std::nullopt;
+    if (Scalar > c32::max().value or (Scalar >= 0xd800 and Scalar <= 0xdfff))
+        return Error("Invalid Unicode code point.");
+    if (c32{Scalar}.category() == text::CharCategory::ControlChar)
+        return Error("Control characters are not allowed.");
+
     auto Symbol = xkb_utf32_to_keysym(Scalar);
-    if (not Symbol or xkb_keysym_to_utf32(Symbol) != Scalar) return std::nullopt;
+    if (not Symbol or xkb_keysym_to_utf32(Symbol) != Scalar)
+        return Error("This Unicode code point cannot be used in XKB.");
     return Scalar;
 }
 
@@ -48,13 +54,13 @@ auto IsAlphabetic(const std::vector<std::vector<u32>>& Levels) -> bool {
 
 auto xkbmk::LayoutSource::DescribeCodepoint(const QString& Text) -> QVariantMap {
     auto Scalar = ParseScalar(Text);
-    if (not Scalar) return {{"Valid", false}};
-    if (not *Scalar) return {{"Valid", true}, {"Characters", QString{}}, {"Names", QString{}}};
+    if (not Scalar) return {{"Valid", false}, {"Error", QString::fromStdString(Scalar.error())}};
+    if (not Scalar.value()) return {{"Valid", true}, {"Characters", QString{}}, {"Names", QString{}}};
 
-    auto Name = c32{*Scalar}.name();
+    auto Name = c32{Scalar.value()}.name();
     return {
         {"Valid", true},
-        {"Characters", FormatScalar(*Scalar)},
+        {"Characters", FormatScalar(Scalar.value())},
         {"Names", Name ? QString::fromStdString(Name.value()) : QString{}},
     };
 }
@@ -97,11 +103,11 @@ auto xkbmk::LayoutSource::CommitKeyEdit(const QVariantMap& Changes) -> bool {
         auto Scalar = ParseScalar(Entry.value().toString());
         if (not IsNumber or Level >= 8 or not Scalar) return false;
         if (Level >= Levels.size()) {
-            if (not *Scalar) continue;
+            if (not Scalar.value()) continue;
             Levels.resize(Level + 1);
         }
         Levels[Level].clear();
-        if (*Scalar) Levels[Level].push_back(xkb_utf32_to_keysym(*Scalar));
+        if (Scalar.value()) Levels[Level].push_back(xkb_utf32_to_keysym(Scalar.value()));
     }
     if (PreviousCount <= 4 and Levels.size() > 4) Alphabetic = IsAlphabetic(Levels);
 

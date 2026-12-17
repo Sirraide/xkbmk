@@ -4,6 +4,7 @@
 #include <QFile>
 #include <QTemporaryDir>
 #include <QUuid>
+#include <base/Text.hh>
 #include <nlohmann/json.hpp>
 #include <xkbcommon/xkbcommon.h>
 
@@ -89,7 +90,7 @@ auto Decode(const Json& Value) -> Result<u32> {
     if (Value.is_null()) return u32{0};
     if (Value.is_number_unsigned()) {
         auto Scalar = Value.get<uint64_t>();
-        if (Scalar <= 0x10ffff and (Scalar < 0xd800 or Scalar > 0xdfff)) {
+        if (Scalar <= c32::max().value and (Scalar < 0xd800 or Scalar > 0xdfff)) {
             auto Symbol = xkb_utf32_to_keysym(static_cast<u32>(Scalar));
             if (Symbol) return Symbol;
         }
