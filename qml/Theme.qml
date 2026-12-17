@@ -8,5 +8,6 @@ QtObject {
     readonly property color border: "#3d4350"
     readonly property color text: "#f0f1f5"
     readonly property color secondary: "#b5bfce"
+    readonly property color command: "#ff708e"
     readonly property string family: "Noto Sans"
 }

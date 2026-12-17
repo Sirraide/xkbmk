@@ -184,7 +184,7 @@ pkg_check_modules(Xkb REQUIRED IMPORTED_TARGET xkbcommon)
 pkg_check_modules(XkbRegistry REQUIRED IMPORTED_TARGET xkbregistry)
 set_target_properties(xkbmk PROPERTIES AUTOMOC ON RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
-foreach (QmlFile IN ITEMS Preview.qml Keyboard.qml Theme.qml SystemLayoutPicker.qml KeyEditDialog.qml FontPicker.qml InstallDialog.qml)
+foreach (QmlFile IN ITEMS Preview.qml Keyboard.qml Theme.qml SystemLayoutPicker.qml KeyEditDialog.qml FontPicker.qml InstallDialog.qml MenuRemapDialog.qml)
     set_source_files_properties(qml/${QmlFile} PROPERTIES QT_RESOURCE_ALIAS "${QmlFile}")
 endforeach()
 qt_add_qml_module(xkbmk URI Xkbmk RESOURCE_PREFIX /qt/qml QML_FILES
@@ -195,5 +195,6 @@ qt_add_qml_module(xkbmk URI Xkbmk RESOURCE_PREFIX /qt/qml QML_FILES
     qml/KeyEditDialog.qml
     qml/FontPicker.qml
     qml/InstallDialog.qml
+    qml/MenuRemapDialog.qml
 )
 target_link_libraries(xkbmk PRIVATE Qt6::Quick Qt6::DBus Qt6::Xml nlohmann_json::nlohmann_json PkgConfig::Wayland PkgConfig::Xkb PkgConfig::XkbRegistry)

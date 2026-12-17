@@ -139,6 +139,11 @@ Window {
                 enabled: window.editorMode && window.layoutLoaded && !window.fileBusy
                 onTriggered: installDialog.showInstaller()
             }
+            Action {
+                text: qsTr("Remap Menu to Right Win…")
+                enabled: window.editorMode
+                onTriggered: menuRemap.open()
+            }
         }
     }
 
@@ -399,6 +404,11 @@ Window {
                 }
             }
         }
+    }
+
+    MenuRemapDialog {
+        id: menuRemap
+        parent: Overlay.overlay
     }
 
     InstallDialog {
