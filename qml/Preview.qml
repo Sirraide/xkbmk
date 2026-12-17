@@ -78,6 +78,8 @@ Window {
         width: parent.width
         palette.window: Theme.background
         palette.windowText: Theme.text
+        background: Rectangle { color: Theme.background }
+
         Menu {
             title: qsTr("&File")
             width: Math.max(implicitWidth, 280)
