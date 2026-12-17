@@ -315,6 +315,9 @@ auto xkbmk::MakeLegends(const LayoutSnapshot& Layout) -> QVariantList {
         QStringList Levels;
         QVariantList Details;
         auto ShowAssignments = Key.Legend.empty();
+        char32_t CommonScalar = 0;
+        QString CommonLabel;
+        auto CanCentre = true;
 
         for (const auto& Symbols : Layout.Keys[Index]) {
             QStringList Labels, Codepoints, Names;
@@ -325,12 +328,17 @@ auto xkbmk::MakeLegends(const LayoutSnapshot& Layout) -> QVariantList {
                 if (not Scalar) Scalar = xkb_keysym_to_utf32(Symbol);
                 auto Label = SymbolLegend(Symbol, Scalar);
                 Labels.append(Label);
+                auto Printable = Scalar and c32{Scalar}.category() != text::CharCategory::ControlChar;
 
                 // Show Unicode and level selectors even on keys with a fixed legend.
-                ShowAssignments |=
-                    (Scalar and c32{Scalar}.category() != text::CharCategory::ControlChar) or
-                    Symbol == XKB_KEY_ISO_Level3_Shift or
-                    Symbol == XKB_KEY_ISO_Level5_Shift;
+                ShowAssignments |= Printable or Symbol == XKB_KEY_ISO_Level3_Shift or Symbol == XKB_KEY_ISO_Level5_Shift;
+
+                // Centre one legend when each assigned level contains the same codepoint.
+                CanCentre &= Printable and Labels.size() == 1 and (not CommonScalar or Scalar == CommonScalar);
+                if (CanCentre and not CommonScalar) {
+                    CommonScalar = Scalar;
+                    CommonLabel = Label;
+                }
 
                 auto Name = KeysymName(Symbol);
                 auto Codepoint = QStringLiteral("—");
@@ -351,14 +359,15 @@ auto xkbmk::MakeLegends(const LayoutSnapshot& Layout) -> QVariantList {
             });
         }
 
+        auto Centre = CanCentre and CommonScalar;
         Result.append(QVariantMap{
             {"X", Key.X},
             {"Y", Key.Y},
             {"Width", Key.Width},
             {"Height", Key.Height},
             {"IsCharacterKey", Key.IsCharacterKey()},
-            {"Legend", ShowAssignments ? QString{} : QString::fromUtf8(Key.Legend)},
-            {"Levels", ShowAssignments ? Levels : QStringList{}},
+            {"Legend", Centre ? CommonLabel : ShowAssignments ? QString{} : QString::fromUtf8(Key.Legend)},
+            {"Levels", ShowAssignments and not Centre ? Levels : QStringList{}},
             {"Details", Key.Legend.empty() ? Details : QVariantList{}},
         });
     }
