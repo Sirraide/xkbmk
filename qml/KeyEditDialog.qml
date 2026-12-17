@@ -96,6 +96,7 @@ Dialog {
 
                         ToolButton {
                             id: clearButton
+                            focusPolicy: Qt.NoFocus
                             anchors.right: parent.right
                             anchors.rightMargin: 3
                             anchors.verticalCenter: parent.verticalCenter
