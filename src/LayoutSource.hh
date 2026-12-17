@@ -24,6 +24,7 @@ public:
     Q_INVOKABLE auto SystemLayouts() const -> QVariantList;
     Q_INVOKABLE auto OpenSystemLayout(const QString& Layout, const QString& Variant) -> QString;
 
+    Q_INVOKABLE void NewBlankLayout();
     Q_INVOKABLE void OpenFile();
     Q_INVOKABLE void Save(bool SaveAs = false);
     Q_INVOKABLE void Export();

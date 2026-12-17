@@ -20,6 +20,7 @@ Window {
 
     function runFileAction(Action) {
         switch (Action) {
+        case "new": layoutSource.NewBlankLayout(); break
         case "file": layoutSource.OpenFile(); break
         case "system": picker.showLayouts(); break
         case "current": layoutSource.UseCurrentLayout(); break
@@ -80,6 +81,12 @@ Window {
         Menu {
             title: qsTr("&File")
             enabled: !window.fileBusy
+            Action {
+                text: qsTr("New Blank Layout")
+                shortcut: StandardKey.New
+                enabled: window.editorMode && !window.fileBusy
+                onTriggered: window.requestFileAction("new")
+            }
             Action {
                 text: qsTr("Open File…")
                 shortcut: StandardKey.Open
@@ -202,6 +209,12 @@ Window {
         visible: !window.showKeyboard
         anchors.centerIn: parent
         spacing: 12
+
+        StartupButton {
+            text: qsTr("New Blank Layout")
+            enabled: !window.fileBusy
+            onClicked: window.requestFileAction("new")
+        }
 
         StartupButton {
             text: qsTr("Open File")

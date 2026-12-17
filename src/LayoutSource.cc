@@ -55,6 +55,14 @@ void xkbmk::LayoutSource::Stop() {
     Registry = nullptr;
 }
 
+void xkbmk::LayoutSource::NewBlankLayout() {
+    if (not EditorMode) return;
+
+    auto Snapshot = CaptureLayout(nullptr, 0);
+    Snapshot.Name = tr("Untitled Layout");
+    LoadDocument(std::move(Snapshot));
+}
+
 void xkbmk::LayoutSource::UseCurrentLayout() {
     if (
         not EditorMode or
