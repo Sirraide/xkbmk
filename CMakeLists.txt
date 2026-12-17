@@ -78,7 +78,7 @@ endif()
 
 ## Additional flags for GCC.
 if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-    target_compile_options(options INTERFACE 
+    target_compile_options(options INTERFACE
         -Wlogical-op      # Duplicate or unintended logical operators.
         -Werror=invalid-memory-model # For atomics.
         -Werror=maybe-uninitialized
@@ -89,8 +89,8 @@ endif()
 
 ## Additional flags for Clang.
 if (CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-    target_compile_options(options INTERFACE 
-        -Werror=dangling 
+    target_compile_options(options INTERFACE
+        -Werror=dangling
         -Werror=return-stack-address
     )
 endif()
