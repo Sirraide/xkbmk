@@ -51,6 +51,12 @@ auto ParseRegistry(const std::optional<QByteArray>& Data) -> Result<QDomDocument
     return Registry;
 }
 
+auto ReadLocalRegistry() -> Result<QDomDocument> {
+    auto Root = UserXkbRoot();
+    if (Root.isEmpty()) return Error("The user configuration directory is unavailable.");
+    return ParseRegistry(Try(ReadLocalFile(Root + "/rules/evdev.xml")));
+}
+
 auto FindConfig(const QDomDocument& Registry, const QString& Id) -> QDomElement {
     auto Layouts = Registry.documentElement().firstChildElement("layoutList");
     for (auto Layout = Layouts.firstChildElement("layout"); not Layout.isNull();
@@ -87,6 +93,46 @@ auto StageFile(QSaveFile& File, const QByteArray& Data) -> Result<> {
     if (not File.open(QIODevice::WriteOnly) or File.write(Data) != Data.size())
         return Error("{}", File.errorString().toStdString());
     return {};
+}
+
+auto RemoveLayout(const QString& Id) -> Result<> {
+    if (not ValidId(Id)) return Error("Invalid layout ID.");
+
+    auto Root = UserXkbRoot();
+    if (Root.isEmpty()) return Error("The user configuration directory is unavailable.");
+    Root = QFileInfo(Root).canonicalFilePath();
+    if (Root.isEmpty()) return Error("The user XKB directory does not exist.");
+
+    auto RulesPath = Root + "/rules";
+    auto SymbolsPath = Root + "/symbols";
+    if (QFileInfo(RulesPath).isSymLink() or QFileInfo(SymbolsPath).isSymLink())
+        return Error("The local XKB rules and symbols must be in the user XKB directory.");
+
+    auto RegistryPath = RulesPath + "/evdev.xml";
+    auto SymbolPath = SymbolsPath + '/' + Id;
+    auto OldRegistry = Try(ReadLocalFile(RegistryPath));
+    auto Registry = Try(ParseRegistry(OldRegistry));
+    auto Config = FindConfig(Registry, Id);
+    if (Config.isNull()) return Error("This layout is no longer registered in the local evdev.xml.");
+
+    auto OldSymbols = Try(ReadLocalFile(SymbolPath));
+    auto Layout = Config.parentNode();
+    Layout.parentNode().removeChild(Layout);
+
+    // Stage the registry before removing the symbols so a failed update can be reversed.
+    QSaveFile RegistryFile(RegistryPath);
+    Try(StageFile(RegistryFile, Registry.toByteArray(2)));
+    if (OldSymbols and not QFile::remove(SymbolPath))
+        return Error("Could not remove the local symbols file: {}.", SymbolPath.toStdString());
+    if (RegistryFile.commit()) return {};
+
+    auto Detail = RegistryFile.errorString().toStdString();
+    if (OldSymbols) {
+        QSaveFile Restore(SymbolPath);
+        if (not StageFile(Restore, *OldSymbols) or not Restore.commit())
+            return Error("Could not update evdev.xml or restore the previous symbols: {}.", Detail);
+    }
+    return Error("Could not update evdev.xml: {}.", Detail);
 }
 
 auto Install(xkb_context* Context, const LayoutSnapshot& Document, const QString& Id,
@@ -178,11 +224,58 @@ auto Install(xkb_context* Context, const LayoutSnapshot& Document, const QString
 }
 }
 
+auto xkbmk::LayoutSource::LocalLayouts() const -> QVariantMap {
+    auto Registry = ReadLocalRegistry();
+    if (not Registry) return {{"Error", QString::fromStdString(Registry.error())}};
+
+    QVariantList Entries;
+    const auto AddEntry = [&](const QString& Id, const QString& Variant, QString Name) {
+        auto Identifier = Variant.isEmpty() ? Id : QStringLiteral("%1 (%2)").arg(Id, Variant);
+        if (Name.isEmpty()) Name = Identifier;
+        Entries.append(QVariantMap{
+            {"Layout", Id},
+            {"Variant", Variant},
+            {"Name", Name},
+            {"Identifier", Identifier},
+            {"Pinned", false},
+        });
+    };
+
+    auto Layouts = Registry.value().documentElement().firstChildElement("layoutList");
+    for (auto Layout = Layouts.firstChildElement("layout"); not Layout.isNull();
+         Layout = Layout.nextSiblingElement("layout")) {
+        auto Config = Layout.firstChildElement("configItem");
+        auto Id = Config.firstChildElement("name").text().trimmed();
+        if (Id.isEmpty()) continue;
+
+        auto Description = Config.firstChildElement("description").text().trimmed();
+        auto Variants = Layout.firstChildElement("variantList");
+        auto FirstVariant = Variants.firstChildElement("variant");
+        // A name-only parent can register variants of an existing system layout.
+        if (not Description.isEmpty() or FirstVariant.isNull()) AddEntry(Id, {}, Description);
+
+        for (auto Variant = FirstVariant; not Variant.isNull(); Variant = Variant.nextSiblingElement("variant")) {
+            auto VariantConfig = Variant.firstChildElement("configItem");
+            auto VariantId = VariantConfig.firstChildElement("name").text().trimmed();
+            if (not VariantId.isEmpty())
+                AddEntry(Id, VariantId, VariantConfig.firstChildElement("description").text().trimmed());
+        }
+    }
+
+    return {{"Entries", Entries}};
+}
+
+auto xkbmk::LayoutSource::DeleteLocalLayout(const QString& Id) -> QString {
+    if (not EditorMode) return tr("Local layouts can only be deleted in the editor.");
+    auto Result = RemoveLayout(Id);
+    if (not Result) return QString::fromStdString(Result.error());
+    if (InstalledId == Id) InstalledId.clear();
+    return {};
+}
+
 auto xkbmk::LayoutSource::InstalledMetadata(const QString& Id) const -> QVariantMap {
-    if (not ValidId(Id) or UserXkbRoot().isEmpty()) return {};
-    auto Data = ReadLocalFile(UserXkbRoot() + "/rules/evdev.xml");
-    if (not Data or not Data.value()) return {};
-    auto Registry = ParseRegistry(Data.value());
+    if (not ValidId(Id)) return {};
+    auto Registry = ReadLocalRegistry();
     if (not Registry) return {};
     auto Config = FindConfig(Registry.value(), Id);
     if (Config.isNull()) return {};

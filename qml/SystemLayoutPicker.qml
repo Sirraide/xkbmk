@@ -7,8 +7,13 @@ Dialog {
     required property QtObject layoutSource
     property var entries: []
     property string loadError: ""
+    property string registryError: ""
+    property bool localOnly: false
+    property var requestedLayout: null
+    property var deleteTarget: null
+    signal localLayoutRequested()
     modal: true
-    title: qsTr("Open System Layout")
+    title: localOnly ? qsTr("View Custom Layouts") : qsTr("Open System Layout")
     anchors.centerIn: parent
     width: Math.min(630, parent.width - 32)
     height: Math.min(510, parent.height - 32)
@@ -21,11 +26,19 @@ Dialog {
     palette.highlight: Theme.border
     palette.highlightedText: Theme.text
 
-    function showLayouts() {
-        entries = layoutSource.SystemLayouts()
+    function reloadLayouts() {
+        const Registry = localOnly ? layoutSource.LocalLayouts() : { Entries: layoutSource.SystemLayouts() }
+        entries = Registry.Entries || []
+        registryError = Registry.Error || ""
         loadError = ""
-        search.clear()
         layouts.currentIndex = layouts.count ? 0 : -1
+    }
+
+    function showLayouts(LocalOnly) {
+        localOnly = LocalOnly
+        requestedLayout = null
+        search.clear()
+        reloadLayouts()
         open()
     }
 
@@ -33,8 +46,18 @@ Dialog {
         if (layouts.currentIndex < 0)
             return
 
-        const Entry = layouts.model[layouts.currentIndex]
-        loadError = layoutSource.OpenSystemLayout(Entry.Layout, Entry.Variant)
+        requestedLayout = layouts.model[layouts.currentIndex]
+        if (localOnly)
+            localLayoutRequested()
+        else
+            loadRequestedLayout()
+    }
+
+    function loadRequestedLayout() {
+        if (!requestedLayout)
+            return
+
+        loadError = layoutSource.OpenSystemLayout(requestedLayout.Layout, requestedLayout.Variant)
         if (loadError.length === 0)
             accept()
     }
@@ -86,21 +109,58 @@ Dialog {
             Layout.fillWidth: true
             visible: text.length > 0
             wrapMode: Text.Wrap
-            text: picker.loadError || (picker.entries.length === 0
-                ? qsTr("The system layout registry is unavailable or empty.")
+            text: picker.loadError || picker.registryError || (picker.entries.length === 0
+                ? (picker.localOnly ? qsTr("No layouts are registered in the local evdev.xml.")
+                                    : qsTr("The system layout registry is unavailable or empty."))
                 : layouts.count === 0 ? qsTr("No matching layouts.") : "")
+        }
+    }
+
+    Dialog {
+        id: deletePrompt
+        parent: picker.parent
+        anchors.centerIn: parent
+        modal: true
+        width: Math.min(455, parent.width - 32)
+        title: qsTr("Delete Custom Layout?")
+        standardButtons: Dialog.Yes | Dialog.Cancel
+        palette: picker.palette
+
+        contentItem: Label {
+            text: picker.deleteTarget
+                ? qsTr("Delete the local layout “%1”? This cannot be undone.")
+                    .arg(picker.deleteTarget.Layout)
+                : ""
+            wrapMode: Text.Wrap
+        }
+
+        onAccepted: {
+            const Error = picker.layoutSource.DeleteLocalLayout(picker.deleteTarget.Layout)
+            if (Error.length)
+                picker.loadError = Error
+            else
+                picker.reloadLayouts()
         }
     }
 
     footer: DialogButtonBox {
         Button {
-            text: qsTr("Cancel")
-            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-        }
-        Button {
             text: qsTr("Open")
             enabled: layouts.currentIndex >= 0
             onClicked: picker.openSelectedLayout()
+        }
+        Button {
+            text: qsTr("Close")
+            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+        }
+        Button {
+            text: qsTr("Delete Layout…")
+            visible: picker.localOnly
+            enabled: layouts.currentIndex >= 0
+            onClicked: {
+                picker.deleteTarget = layouts.model[layouts.currentIndex]
+                deletePrompt.open()
+            }
         }
         onRejected: picker.reject()
     }

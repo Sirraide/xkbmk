@@ -22,7 +22,8 @@ Window {
         switch (Action) {
         case "new": layoutSource.NewBlankLayout(); break
         case "file": layoutSource.OpenFile(); break
-        case "system": picker.showLayouts(); break
+        case "system": picker.showLayouts(false); break
+        case "loadLocal": picker.loadRequestedLayout(); break
         case "current": layoutSource.UseCurrentLayout(); break
         case "close":
             closeApproved = true
@@ -119,6 +120,18 @@ Window {
                 text: qsTr("Export…")
                 enabled: window.layoutLoaded
                 onTriggered: window.layoutSource.Export()
+            }
+        }
+
+        Menu {
+            title: qsTr("&System")
+            width: Math.max(implicitWidth, 280)
+            enabled: !window.fileBusy
+
+            Action {
+                text: qsTr("View Custom Layouts…")
+                enabled: window.editorMode
+                onTriggered: picker.showLayouts(true)
             }
             Action {
                 text: qsTr("Install…")
@@ -250,6 +263,12 @@ Window {
         }
 
         StartupButton {
+            text: qsTr("View Custom Layouts")
+            enabled: !window.fileBusy
+            onClicked: picker.showLayouts(true)
+        }
+
+        StartupButton {
             text: qsTr("Use Current Layout")
             enabled: window.currentLayoutAvailable && !window.fileBusy
             onClicked: window.requestFileAction("current")
@@ -260,6 +279,7 @@ Window {
         id: picker
         parent: Overlay.overlay
         layoutSource: window.layoutSource
+        onLocalLayoutRequested: window.requestFileAction("loadLocal")
     }
 
     Dialog {

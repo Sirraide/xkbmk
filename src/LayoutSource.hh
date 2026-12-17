@@ -25,6 +25,8 @@ public:
     void Start(QObject& View, wl_display* Display);
     Q_INVOKABLE void UseCurrentLayout();
     Q_INVOKABLE auto SystemLayouts() const -> QVariantList;
+    Q_INVOKABLE auto LocalLayouts() const -> QVariantMap;
+    Q_INVOKABLE auto DeleteLocalLayout(const QString& Id) -> QString;
     Q_INVOKABLE auto OpenSystemLayout(const QString& Layout, const QString& Variant) -> QString;
 
     Q_INVOKABLE void NewBlankLayout();
