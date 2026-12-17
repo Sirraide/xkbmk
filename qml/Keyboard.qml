@@ -4,6 +4,7 @@ Item {
     id: board
     required property var keys
     property string fontFamily: Theme.family
+    property string nameQuery: ""
     property bool editingEnabled: false
     signal keyClicked(int index)
     property Item hoveredKey: null
@@ -29,7 +30,9 @@ Item {
                 width: modelData.Width * board.unit - 4
                 height: modelData.Height * board.unit - 4
                 radius: 5
-                color: Theme.key
+                readonly property bool matchesSearch: board.nameQuery.length > 0
+                    && modelData.UnicodeNames.some(Name => Name.toLowerCase().includes(board.nameQuery))
+                color: matchesSearch ? Theme.searchMatch : Theme.key
                 border.color: Theme.border
                 Accessible.role: Accessible.StaticText
                 Accessible.name: modelData.Legend || modelData.Levels.filter(Symbol => Symbol.length).join(", ")

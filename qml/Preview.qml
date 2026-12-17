@@ -155,6 +155,16 @@ Window {
         anchors.margins: 16
         spacing: 4
 
+        TextField {
+            id: characterSearch
+            visible: !window.editorMode
+            Layout.alignment: Qt.AlignHCenter
+            Layout.preferredWidth: 320
+            placeholderText: qsTr("Search Unicode names")
+            Accessible.name: placeholderText
+            selectByMouse: true
+        }
+
         RowLayout {
             Layout.fillWidth: true
             visible: window.showKeyboard
@@ -479,6 +489,7 @@ Window {
         anchors.right: parent.right
         anchors.margins: 16
         keys: window.keyboardKeys
+        nameQuery: window.editorMode ? "" : characterSearch.text.toLowerCase()
         fontFamily: window.displayFont
         editingEnabled: window.editorMode && window.layoutLoaded && !window.fileBusy
         onKeyClicked: Index => keyEditor.editKey(Index)

@@ -347,7 +347,7 @@ auto xkbmk::MakeLegends(const LayoutSnapshot& Layout, bool Preview) -> QVariantL
     QVariantList Result;
     for (std::size_t Index = 0; Index < Geometry.size(); ++Index) {
         const auto& Key = Geometry[Index];
-        QStringList Levels;
+        QStringList Levels, UnicodeNames;
         QVariantList Details;
         auto ShowAssignments = Key.Legend.empty();
         xkb_keysym_t CommonSymbol = XKB_KEY_NoSymbol;
@@ -389,8 +389,10 @@ auto xkbmk::MakeLegends(const LayoutSnapshot& Layout, bool Preview) -> QVariantL
                 auto Codepoint = QStringLiteral("—");
                 if (Scalar) {
                     Codepoint = QString::fromStdString(std::format("U+{:04X}", static_cast<u32>(Scalar)));
-                    if (auto UnicodeName = c32{Scalar}.name())
+                    if (auto UnicodeName = c32{Scalar}.name()) {
                         Name = QString::fromStdString(UnicodeName.value());
+                        if (Preview) UnicodeNames.append(Name);
+                    }
                 }
                 Codepoints.append(Codepoint);
                 Names.append(Name);
@@ -419,6 +421,7 @@ auto xkbmk::MakeLegends(const LayoutSnapshot& Layout, bool Preview) -> QVariantL
             },
             {"Levels", ShowAssignments and not Centre ? Levels : QStringList{}},
             {"Details", Key.Legend.empty() ? Details : QVariantList{}},
+            {"UnicodeNames", std::move(UnicodeNames)},
         });
     }
     return Result;
