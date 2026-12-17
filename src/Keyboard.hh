@@ -29,7 +29,8 @@ struct LayoutSnapshot {
 };
 
 auto CaptureLayout(xkb_keymap* Map, unsigned Group) -> LayoutSnapshot;
-auto MakeLegends(const LayoutSnapshot& Layout) -> QVariantList;
+void RemoveNumpadXf86Symbols(LayoutSnapshot& Layout);
+auto MakeLegends(const LayoutSnapshot& Layout, bool Preview = false) -> QVariantList;
 auto Ansi104() -> std::span<const Key>;
 auto FormatScalar(char32_t Scalar) -> QString;
 auto MakeLegends(xkb_keymap* Map = nullptr, unsigned Group = 0) -> QVariantList;

@@ -156,6 +156,7 @@ auto xkbmk::LayoutSource::OpenSystemLayout(const QString& Layout, const QString&
 }
 
 void xkbmk::LayoutSource::LoadDocument(LayoutSnapshot Snapshot) {
+    RemoveNumpadXf86Symbols(Snapshot);
     auto Geometry = Ansi104();
     Assert(Snapshot.Keys.size() == Geometry.size());
     for (std::size_t Index = 0; Index < Geometry.size(); ++Index)

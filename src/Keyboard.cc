@@ -301,11 +301,24 @@ auto xkbmk::CaptureLayout(xkb_keymap* Map, unsigned Group) -> LayoutSnapshot {
     return Snapshot;
 }
 
-auto xkbmk::MakeLegends(xkb_keymap* Map, unsigned Group) -> QVariantList {
-    return MakeLegends(CaptureLayout(Map, Group));
+void xkbmk::RemoveNumpadXf86Symbols(LayoutSnapshot& Layout) {
+    auto Geometry = Ansi104();
+    Assert(Layout.Keys.size() == Geometry.size());
+
+    for (std::size_t Index = 0; Index < Geometry.size(); ++Index) {
+        if (not Geometry[Index].Name.starts_with("KP")) continue;
+        for (auto& Level : Layout.Keys[Index])
+            std::erase_if(Level, [](auto Symbol) { return KeysymName(Symbol).startsWith("XF86"); });
+    }
 }
 
-auto xkbmk::MakeLegends(const LayoutSnapshot& Layout) -> QVariantList {
+auto xkbmk::MakeLegends(xkb_keymap* Map, unsigned Group) -> QVariantList {
+    auto Layout = CaptureLayout(Map, Group);
+    RemoveNumpadXf86Symbols(Layout);
+    return MakeLegends(Layout, true);
+}
+
+auto xkbmk::MakeLegends(const LayoutSnapshot& Layout, bool Preview) -> QVariantList {
     auto Geometry = Ansi104();
     Assert(Layout.Keys.size() == Geometry.size());
 
@@ -315,7 +328,7 @@ auto xkbmk::MakeLegends(const LayoutSnapshot& Layout) -> QVariantList {
         QStringList Levels;
         QVariantList Details;
         auto ShowAssignments = Key.Legend.empty();
-        char32_t CommonScalar = 0;
+        xkb_keysym_t CommonSymbol = XKB_KEY_NoSymbol;
         QString CommonLabel;
         auto CanCentre = true;
 
@@ -329,14 +342,18 @@ auto xkbmk::MakeLegends(const LayoutSnapshot& Layout) -> QVariantList {
                 auto Label = SymbolLegend(Symbol, Scalar);
                 Labels.append(Label);
                 auto Printable = Scalar and c32{Scalar}.category() != text::CharCategory::ControlChar;
+                auto IsSelector = Symbol == XKB_KEY_ISO_Level3_Shift or Symbol == XKB_KEY_ISO_Level5_Shift;
 
                 // Show Unicode and level selectors even on keys with a fixed legend.
-                ShowAssignments |= Printable or Symbol == XKB_KEY_ISO_Level3_Shift or Symbol == XKB_KEY_ISO_Level5_Shift;
+                ShowAssignments |= Printable or IsSelector;
 
-                // Centre one legend when each assigned level contains the same codepoint.
-                CanCentre &= Printable and Labels.size() == 1 and (not CommonScalar or Scalar == CommonScalar);
-                if (CanCentre and not CommonScalar) {
-                    CommonScalar = Scalar;
+                // Match Unicode by codepoint and allow a level selector to centre in preview.
+                auto CentredSymbol = Printable ? xkb_utf32_to_keysym(Scalar) :
+                    Preview and IsSelector ? Symbol : XKB_KEY_NoSymbol;
+                CanCentre &= CentredSymbol != XKB_KEY_NoSymbol and Labels.size() == 1 and
+                    (CommonSymbol == XKB_KEY_NoSymbol or CentredSymbol == CommonSymbol);
+                if (CanCentre and CommonSymbol == XKB_KEY_NoSymbol) {
+                    CommonSymbol = CentredSymbol;
                     CommonLabel = Label;
                 }
 
@@ -359,7 +376,7 @@ auto xkbmk::MakeLegends(const LayoutSnapshot& Layout) -> QVariantList {
             });
         }
 
-        auto Centre = CanCentre and CommonScalar;
+        auto Centre = CanCentre and CommonSymbol != XKB_KEY_NoSymbol;
         Result.append(QVariantMap{
             {"X", Key.X},
             {"Y", Key.Y},
