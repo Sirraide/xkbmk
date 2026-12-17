@@ -43,6 +43,7 @@ auto ReadKeymap(xkb_context* Context, uint32_t Format, int Fd, uint32_t Size) ->
 
 xkbmk::LayoutSource::LayoutSource(bool EditorMode, xkb_context* Context) : Context(Context), EditorMode(EditorMode) {}
 xkbmk::LayoutSource::~LayoutSource() {
+    StopLayoutTest();
     Stop();
     if (ImportedMap) xkb_keymap_unref(ImportedMap);
 }

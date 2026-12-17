@@ -80,6 +80,7 @@ Window {
         palette.windowText: Theme.text
         Menu {
             title: qsTr("&File")
+            width: Math.max(implicitWidth, 280)
             enabled: !window.fileBusy
             Action {
                 text: qsTr("New Blank Layout")
@@ -173,6 +174,19 @@ Window {
                 families: window.fontFamilies
                 family: window.displayFont
                 onFontSelected: Family => window.layoutSource.SetKeyboardFont(Family)
+            }
+
+            Button {
+                text: qsTr("Test")
+                visible: window.editorMode && window.layoutLoaded
+                enabled: !window.fileBusy
+                onClicked: {
+                    const Error = window.layoutSource.StartLayoutTest(testInput)
+                    if (Error.length)
+                        window.layoutStatus = Error
+                    else
+                        testDialog.open()
+                }
             }
         }
 
@@ -335,6 +349,52 @@ Window {
         fontFamily: window.displayFont
     }
 
+    Dialog {
+        id: testDialog
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        title: qsTr("Test Layout")
+        width: Math.min(620, parent.width - 32)
+        height: Math.min(350, parent.height - 32)
+        standardButtons: Dialog.Close
+        palette.window: Theme.background
+        palette.windowText: Theme.text
+
+        onOpened: testInput.forceActiveFocus()
+        onClosed: {
+            window.layoutSource.StopLayoutTest()
+            testInput.clear()
+        }
+
+        header: Label {
+            text: testDialog.title
+            leftPadding: 16
+            rightPadding: 16
+            topPadding: 12
+            bottomPadding: 12
+            verticalAlignment: Text.AlignVCenter
+            font.family: Theme.family
+            font.pixelSize: 18
+            color: Theme.text
+        }
+
+        contentItem: ScrollView {
+            TextArea {
+                id: testInput
+                placeholderText: qsTr("Type here to test the layout")
+                Keys.onEscapePressed: testDialog.close()
+                Accessible.name: placeholderText
+                font.family: window.displayFont
+                font.pixelSize: 20
+                palette.base: Theme.key
+                palette.text: Theme.text
+                selectByMouse: true
+                wrapMode: TextEdit.Wrap
+            }
+        }
+    }
+
     Keyboard {
         id: keyboard
         visible: window.showKeyboard
@@ -353,7 +413,7 @@ Window {
         id: details
         objectName: "LevelDetails"
         readonly property var rows: keyboard.hoveredData ? keyboard.hoveredData.Details : []
-        visible: window.showKeyboard && rows.length > 0 && !keyEditor.visible
+        visible: window.showKeyboard && rows.length > 0 && !keyEditor.visible && !testDialog.visible
         x: keyboard.hoveredOnLeft ? window.width - width - 16 : 16
         y: toolbar.y + toolbar.height + 4
         width: Math.min(content.implicitWidth + 20, window.width - 32)

@@ -202,7 +202,7 @@ auto xkbmk::WriteDocument(const LayoutSnapshot& Layout) -> QByteArray {
     }.dump(2) + '\n');
 }
 
-auto xkbmk::ExportDocument(xkb_context* Context, const LayoutSnapshot& Layout) -> Result<QByteArray> {
+auto xkbmk::MakeSymbols(const LayoutSnapshot& Layout) -> QByteArray {
     std::string Text = "default partial alphanumeric_keys modifier_keys keypad_keys\n"
                        "xkb_symbols \"basic\" {\n";
     auto Name = Layout.Name;
@@ -256,7 +256,11 @@ auto xkbmk::ExportDocument(xkb_context* Context, const LayoutSnapshot& Layout) -
                             "    modifier_map Mod3 {{ <{}> }};\n", Fifth.toStdString(), Fifth.toStdString());
     Text += "};\n";
 
-    auto Data = QByteArray::fromStdString(Text);
+    return QByteArray::fromStdString(Text);
+}
+
+auto xkbmk::ExportDocument(xkb_context* Context, const LayoutSnapshot& Layout) -> Result<QByteArray> {
+    auto Data = MakeSymbols(Layout);
     auto* Map = Try(CompileSymbols(Context, Data));
     xkb_keymap_unref(Map);
     return Data;

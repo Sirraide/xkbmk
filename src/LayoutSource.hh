@@ -3,12 +3,15 @@
 #include "Keyboard.hh"
 
 #include <QObject>
+#include <QPointer>
 
 struct wl_display;
 struct wl_keyboard;
 struct wl_registry;
 struct wl_seat;
 struct xkb_context;
+struct xkb_state;
+struct xkb_compose_state;
 
 namespace xkbmk {
 class LayoutSource : public QObject {
@@ -40,6 +43,12 @@ public:
     Q_INVOKABLE auto DescribeCodepoint(const QString& Text) -> QVariantMap;
     Q_INVOKABLE auto CommitKeyEdit(const QVariantMap& Changes) -> bool;
 
+    Q_INVOKABLE auto StartLayoutTest(QObject* Field) -> QString;
+    Q_INVOKABLE void StopLayoutTest();
+
+protected:
+    bool eventFilter(QObject* Object, QEvent* Event) override;
+
 private slots:
     void FileChosen(uint Response, const QVariantMap& Results);
 
@@ -70,6 +79,12 @@ private:
     QString SavePath, ExportPath, OriginalPath;
     QString PendingOperation, RequestPath, ConfirmOperation, ConfirmPath;
     xkb_keymap* ImportedMap = nullptr;
+
+    QPointer<QObject> TestField;
+    xkb_state* TestState = nullptr;
+    xkb_compose_state* TestCompose = nullptr;
+    std::vector<u32> TestPressedKeys;
+    void ReleaseTestKeys();
 
     void ChooseFile(const QString& Operation);
     void ReadFile(const QString& Path);

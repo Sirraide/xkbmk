@@ -23,6 +23,8 @@ Dialog {
     palette.base: Theme.background
     palette.text: Theme.text
 
+    onOpened: levels.itemAt(0)?.focusField()
+
     function loadRows(Rows) {
         // Recreate the fields even when the new draft has the same initial values.
         rows = []
@@ -71,6 +73,11 @@ Dialog {
                     readonly property bool unchanged: fieldText === initialText
                     readonly property var description: unchanged ? modelData : editor.layoutSource.DescribeCodepoint(fieldText)
                     readonly property bool valid: unchanged || description.Valid === true
+
+                    function focusField() {
+                        field.forceActiveFocus()
+                    }
+
                     Layout.fillWidth: true
 
                     Label {
@@ -93,6 +100,17 @@ Dialog {
                         selectByMouse: true
                         rightPadding: clearButton.width + 6
                         onAccepted: editor.applyEdits()
+                        onActiveFocusChanged: {
+                            if (!activeFocus)
+                                return
+                            selectAll()
+                            if (focusReason === Qt.MouseFocusReason) {
+                                Qt.callLater(() => {
+                                    if (field?.activeFocus)
+                                        field.selectAll()
+                                })
+                            }
+                        }
 
                         ToolButton {
                             id: clearButton
