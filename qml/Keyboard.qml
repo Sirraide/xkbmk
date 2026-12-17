@@ -3,6 +3,8 @@ import QtQuick
 Item {
     id: board
     required property var keys
+    property bool editingEnabled: false
+    signal keyClicked(int index)
     property Item hoveredKey: null
     readonly property var hoveredData: hoveredKey ? hoveredKey.modelData : null
     readonly property bool hoveredOnLeft: hoveredKey
@@ -20,6 +22,7 @@ Item {
             Rectangle {
                 id: cap
                 required property var modelData
+                required property int index
                 x: modelData.X * board.unit + 2
                 y: modelData.Y * board.unit + 2
                 width: modelData.Width * board.unit - 4
@@ -29,6 +32,11 @@ Item {
                 border.color: Theme.border
                 Accessible.role: Accessible.StaticText
                 Accessible.name: modelData.Legend || modelData.Levels.filter(Symbol => Symbol.length).join(", ")
+
+                TapHandler {
+                    enabled: board.editingEnabled && cap.modelData.IsCharacterKey
+                    onTapped: board.keyClicked(cap.index)
+                }
 
                 HoverHandler {
                     onHoveredChanged: {

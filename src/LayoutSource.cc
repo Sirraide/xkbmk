@@ -153,6 +153,10 @@ void xkbmk::LayoutSource::LoadDocument(LayoutSnapshot Snapshot) {
             Snapshot.Keys[Index].clear();
 
     Document.emplace(std::move(Snapshot));
+    OriginalDocument = *Document;
+    SavedDocument = *Document;
+    EditedKey.reset();
+    RefreshDirty();
     SavePath.clear();
     ExportPath.clear();
     OriginalPath.clear();

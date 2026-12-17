@@ -30,6 +30,11 @@ public:
     Q_INVOKABLE void ConfirmFile(bool ChooseAnother);
     Q_INVOKABLE void OpenGroup(int GroupIndex);
 
+    Q_INVOKABLE auto BeginKeyEdit(int Index) -> QVariantList;
+    Q_INVOKABLE auto ResetKeyEdit() -> QVariantList;
+    Q_INVOKABLE auto DescribeCodepoint(const QString& Text) -> QVariantMap;
+    Q_INVOKABLE auto CommitKeyEdit(const QVariantMap& Changes) -> bool;
+
 private slots:
     void FileChosen(uint Response, const QVariantMap& Results);
 
@@ -47,6 +52,9 @@ private:
     xkb_keymap* Map = nullptr;
     std::vector<Seat> Seats;
     std::optional<LayoutSnapshot> Document;
+    LayoutSnapshot OriginalDocument, SavedDocument;
+    std::optional<std::size_t> EditedKey;
+    bool ResetDraft = false;
     std::optional<std::size_t> Active;
     std::optional<unsigned> Group;
     bool Focused = false;
@@ -63,6 +71,9 @@ private:
     void WriteFile(const QString& Path, bool Exporting);
     void AskToOverwrite(const QString& Operation, const QString& Path);
 
+    auto EditRows(const LayoutSnapshot& Layout) const -> QVariantList;
+    void RefreshDirty();
+    void FinishSave(bool Success);
     void Stop();
     void LoadDocument(LayoutSnapshot Snapshot);
     static void ReleaseSeat(wl_seat* Handle);

@@ -39,6 +39,7 @@ void xkbmk::LayoutSource::ChooseFile(const QString& Operation) {
     RequestPath = QStringLiteral("%1/request/%2/%3").arg(Desktop, Sender, Token);
     if (not Bus.connect(Portal, RequestPath, Request, "Response", this, SLOT(FileChosen(uint,QVariantMap)))) {
         Show(QStringLiteral("The native file chooser is unavailable."));
+        if (Operation == "save") FinishSave(false);
         return;
     }
 
@@ -90,12 +91,14 @@ void xkbmk::LayoutSource::FileChosen(uint Response, const QVariantMap& Results) 
     Window->setProperty("fileBusy", false);
     if (Response != 0) {
         if (Response != 1) Show(QStringLiteral("The native file chooser could not complete the request."));
+        if (Operation == "save") FinishSave(false);
         return;
     }
 
     auto Uris = Results.value("uris").toStringList();
     if (Uris.size() != 1 or not QUrl(Uris.front()).isLocalFile()) {
         Show(QStringLiteral("Select a local file."));
+        if (Operation == "save") FinishSave(false);
         return;
     }
 
@@ -232,12 +235,14 @@ void xkbmk::LayoutSource::WriteFile(const QString& Path, bool Exporting) {
     auto Data = Exporting ? ExportDocument(Context, *Document) : Result<QByteArray>{WriteDocument(*Document)};
     if (not Data) {
         Show(QString::fromStdString(Data.error()));
+        if (not Exporting) FinishSave(false);
         return;
     }
 
     QSaveFile File(Path);
     if (not File.open(QIODevice::WriteOnly) or File.write(Data.value()) != Data.value().size() or not File.commit()) {
         Show(File.errorString());
+        if (not Exporting) FinishSave(false);
         return;
     }
 
@@ -245,7 +250,14 @@ void xkbmk::LayoutSource::WriteFile(const QString& Path, bool Exporting) {
     else {
         SavePath = Path;
         OriginalPath.clear();
+        SavedDocument = *Document;
+        RefreshDirty();
     }
     RememberFolder(Path);
     Show(QStringLiteral("%1 — %2").arg(Document->Name, Exporting ? QStringLiteral("Exported") : QStringLiteral("Saved")));
+    if (not Exporting) FinishSave(true);
+}
+
+void xkbmk::LayoutSource::FinishSave(bool Success) {
+    QMetaObject::invokeMethod(Window, "finishSave", Q_ARG(QVariant, QVariant{Success}));
 }

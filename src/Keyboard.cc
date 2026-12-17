@@ -356,6 +356,7 @@ auto xkbmk::MakeLegends(const LayoutSnapshot& Layout) -> QVariantList {
             {"Y", Key.Y},
             {"Width", Key.Width},
             {"Height", Key.Height},
+            {"IsCharacterKey", Key.IsCharacterKey()},
             {"Legend", ShowAssignments ? QString{} : QString::fromUtf8(Key.Legend)},
             {"Levels", ShowAssignments ? Levels : QStringList{}},
             {"Details", Key.Legend.empty() ? Details : QVariantList{}},

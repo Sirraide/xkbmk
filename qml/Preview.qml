@@ -10,6 +10,49 @@ Window {
     property bool currentLayoutAvailable: false
     property QtObject layoutSource
     property bool fileBusy: false
+    property bool documentDirty: false
+    property bool closeApproved: false
+    property string pendingAction: ""
+
+    function runFileAction(Action) {
+        switch (Action) {
+        case "file": layoutSource.OpenFile(); break
+        case "system": picker.showLayouts(); break
+        case "current": layoutSource.UseCurrentLayout(); break
+        case "close":
+            closeApproved = true
+            close()
+            break
+        }
+    }
+
+    function requestFileAction(Action) {
+        if (!documentDirty) {
+            runFileAction(Action)
+            return
+        }
+        pendingAction = Action
+        unsavedPrompt.open()
+    }
+
+    onClosing: Close => {
+        if (fileBusy) {
+            Close.accepted = false
+            return
+        }
+        if (documentDirty && !closeApproved) {
+            Close.accepted = false
+            requestFileAction("close")
+        }
+    }
+
+    function finishSave(Success) {
+        const Action = pendingAction
+        pendingAction = ""
+        if (Success && Action.length)
+            runFileAction(Action)
+    }
+
     property string confirmationPath
     property bool confirmExport: false
     property var importGroups: []
@@ -37,13 +80,13 @@ Window {
                 text: qsTr("Open File…")
                 shortcut: StandardKey.Open
                 enabled: window.editorMode && !window.fileBusy
-                onTriggered: window.layoutSource.OpenFile()
+                onTriggered: window.requestFileAction("file")
             }
-            Action { text: qsTr("Open System Layout…"); onTriggered: picker.showLayouts() }
+            Action { text: qsTr("Open System Layout…"); onTriggered: window.requestFileAction("system") }
             Action {
                 text: qsTr("Use Current Layout")
                 enabled: window.currentLayoutAvailable
-                onTriggered: window.layoutSource.UseCurrentLayout()
+                onTriggered: window.requestFileAction("current")
             }
             MenuSeparator {}
             Action {
@@ -106,19 +149,19 @@ Window {
         StartupButton {
             text: qsTr("Open File")
             enabled: !window.fileBusy
-            onClicked: window.layoutSource.OpenFile()
+            onClicked: window.requestFileAction("file")
         }
 
         StartupButton {
             text: qsTr("Open System Layout")
             enabled: !window.fileBusy
-            onClicked: picker.showLayouts()
+            onClicked: window.requestFileAction("system")
         }
 
         StartupButton {
             text: qsTr("Use Current Layout")
             enabled: window.currentLayoutAvailable && !window.fileBusy
-            onClicked: window.layoutSource.UseCurrentLayout()
+            onClicked: window.requestFileAction("current")
         }
     }
 
@@ -130,6 +173,7 @@ Window {
 
     Dialog {
         id: overwritePrompt
+        onRejected: window.pendingAction = ""
         parent: Overlay.overlay
         anchors.centerIn: parent
         width: Math.min(510, parent.width - 32)
@@ -182,6 +226,44 @@ Window {
         onRejected: window.layoutSource.OpenGroup(-1)
     }
 
+    Dialog {
+        id: unsavedPrompt
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        title: qsTr("Save Changes?")
+        onRejected: window.pendingAction = ""
+        contentItem: Label { text: qsTr("This layout has unsaved edits.") }
+        footer: DialogButtonBox {
+            Button {
+                text: qsTr("Cancel")
+                onClicked: unsavedPrompt.reject()
+            }
+            Button {
+                text: qsTr("Discard")
+                onClicked: {
+                    const Action = window.pendingAction
+                    window.pendingAction = ""
+                    unsavedPrompt.close()
+                    window.runFileAction(Action)
+                }
+            }
+            Button {
+                text: qsTr("Save")
+                onClicked: {
+                    unsavedPrompt.close()
+                    window.layoutSource.Save(false)
+                }
+            }
+        }
+    }
+
+    KeyEditDialog {
+        id: keyEditor
+        parent: Overlay.overlay
+        layoutSource: window.layoutSource
+    }
+
     Keyboard {
         id: keyboard
         visible: window.showKeyboard
@@ -191,13 +273,15 @@ Window {
         anchors.right: parent.right
         anchors.margins: 16
         keys: window.keyboardKeys
+        editingEnabled: window.editorMode && window.layoutLoaded && !window.fileBusy
+        onKeyClicked: Index => keyEditor.editKey(Index)
     }
 
     Rectangle {
         id: details
         objectName: "LevelDetails"
         readonly property var rows: keyboard.hoveredData ? keyboard.hoveredData.Details : []
-        visible: window.showKeyboard && rows.length > 0
+        visible: window.showKeyboard && rows.length > 0 && !keyEditor.visible
         x: keyboard.hoveredOnLeft ? window.width - width - 16 : 16
         y: 16
         width: Math.min(content.implicitWidth + 20, window.width - 32)
