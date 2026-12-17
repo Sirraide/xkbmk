@@ -150,8 +150,8 @@ auto xkbmk::LayoutSource::OpenSystemLayout(const QString& Layout, const QString&
 
     auto Snapshot = CaptureLayout(Keymap, 0);
     if (Snapshot.Name.isEmpty()) return QStringLiteral("Could not copy the selected system layout.");
+    if (Variant.isEmpty() and not InstalledMetadata(Layout).isEmpty()) Snapshot.Id = Layout;
     LoadDocument(std::move(Snapshot));
-    if (Variant.isEmpty() and not InstalledMetadata(Layout).isEmpty()) InstalledId = Layout;
     return {};
 }
 
@@ -170,9 +170,9 @@ void xkbmk::LayoutSource::LoadDocument(LayoutSnapshot Snapshot) {
     SavePath.clear();
     ExportPath.clear();
     OriginalPath.clear();
-    InstalledId.clear();
     Window->setProperty("keyboardKeys", MakeLegends(*Document));
     Window->setProperty("layoutName", Document->Name);
+    Window->setProperty("layoutId", Document->Id);
     Show({});
     Window->setProperty("layoutLoaded", true);
 }

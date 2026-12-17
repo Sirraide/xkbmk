@@ -8,7 +8,7 @@ Button {
     required property string family
     signal fontSelected(string family)
     text: family
-    Accessible.name: qsTr("Keyboard font")
+    Accessible.name: qsTr("Preview Font")
     onClicked: fontPopup.open()
 
     function selectFamily(Family) {

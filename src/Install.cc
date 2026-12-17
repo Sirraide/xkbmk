@@ -18,11 +18,6 @@ auto UserXkbRoot() -> QString {
     return Config.isEmpty() ? QString{} : QDir(Config).filePath("xkb");
 }
 
-auto ValidId(const QString& Id) -> bool {
-    static const QRegularExpression Pattern(QStringLiteral("^[A-Za-z][A-Za-z0-9_-]*\\z"));
-    return Pattern.match(Id).hasMatch();
-}
-
 auto ReadLocalFile(const QString& Path) -> Result<std::optional<QByteArray>> {
     QFileInfo Info(Path);
     if (Info.isSymLink() or (Info.exists() and not Info.isFile()))
@@ -96,7 +91,7 @@ auto StageFile(QSaveFile& File, const QByteArray& Data) -> Result<> {
 }
 
 auto RemoveLayout(const QString& Id) -> Result<> {
-    if (not ValidId(Id)) return Error("Invalid layout ID.");
+    if (not ValidLayoutId(Id)) return Error("Invalid layout ID.");
 
     auto Root = UserXkbRoot();
     if (Root.isEmpty()) return Error("The user configuration directory is unavailable.");
@@ -137,7 +132,7 @@ auto RemoveLayout(const QString& Id) -> Result<> {
 
 auto Install(xkb_context* Context, const LayoutSnapshot& Document, const QString& Id,
              const QString& Description, const QString& Abbreviation, bool ReplaceConfirmed) -> Result<QVariantMap> {
-    if (not ValidId(Id)) return Error("Use letters, digits, underscores or hyphens for the layout ID, starting with a letter.");
+    if (not ValidLayoutId(Id)) return Error("Use letters, digits, underscores or hyphens for the layout ID, starting with a letter.");
     if (Description.isEmpty()) return Error("Enter a layout description.");
 
     auto Root = UserXkbRoot();
@@ -269,12 +264,11 @@ auto xkbmk::LayoutSource::DeleteLocalLayout(const QString& Id) -> QString {
     if (not EditorMode) return tr("Local layouts can only be deleted in the editor.");
     auto Result = RemoveLayout(Id);
     if (not Result) return QString::fromStdString(Result.error());
-    if (InstalledId == Id) InstalledId.clear();
     return {};
 }
 
 auto xkbmk::LayoutSource::InstalledMetadata(const QString& Id) const -> QVariantMap {
-    if (not ValidId(Id)) return {};
+    if (not ValidLayoutId(Id)) return {};
     auto Registry = ReadLocalRegistry();
     if (not Registry) return {};
     auto Config = FindConfig(Registry.value(), Id);
@@ -285,7 +279,7 @@ auto xkbmk::LayoutSource::InstalledMetadata(const QString& Id) const -> QVariant
 
 auto xkbmk::LayoutSource::InstallDefaults() const -> QVariantMap {
     if (not Document) return {};
-    auto Id = InstalledId;
+    auto Id = Document->Id;
     if (Id.isEmpty()) {
         auto Slug = Document->Name.toLower().replace(QRegularExpression(QStringLiteral("[^a-z0-9_-]+")), "_");
         Id = "xkbmk_" + Slug;
@@ -306,7 +300,7 @@ auto xkbmk::LayoutSource::InstallLayout(const QString& Id, const QString& Descri
 
     auto Values = std::move(Result).value();
     if (Values.isEmpty()) {
-        InstalledId = Name;
+        SetLayoutId(Name);
         auto Root = QFile::encodeName(UserXkbRoot());
         auto Paths = std::views::iota(0u, xkb_context_num_include_paths(Context));
         if (std::ranges::none_of(Paths, [&](unsigned Index) {

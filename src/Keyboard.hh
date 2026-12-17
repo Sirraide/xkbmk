@@ -21,7 +21,7 @@ struct Key {
 };
 
 struct LayoutSnapshot {
-    QString Name;
+    QString Name, Id;
     QString Level3Selector;
     QString Level5Selector;
     std::vector<std::vector<std::vector<u32>>> Keys;

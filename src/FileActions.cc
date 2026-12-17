@@ -55,7 +55,9 @@ void xkbmk::LayoutSource::ChooseFile(const QString& Operation) {
     if (not Opening) {
         auto Name = Document->Name;
         Name.replace(QChar{u'/'}, QChar{u'_'});
-        if (Exporting) {
+        if (Exporting and not Document->Id.isEmpty()) {
+            Name = Document->Id;
+        } else if (Exporting) {
             Name = Name.toLower().replace(QRegularExpression(QStringLiteral("[^a-z0-9_-]+")), QStringLiteral("_"));
             if (Name.isEmpty() or not Name.front().isLetter()) Name.prepend(QStringLiteral("layout_"));
         }
@@ -226,8 +228,7 @@ void xkbmk::LayoutSource::ConfirmFile(bool ChooseAnother) {
 void xkbmk::LayoutSource::WriteFile(const QString& Path, bool Exporting) {
     if (not Document) return;
     if (Exporting) {
-        static const QRegularExpression LayoutId(QStringLiteral("^[A-Za-z][A-Za-z0-9_-]*$"));
-        if (not LayoutId.match(QFileInfo(Path).fileName()).hasMatch()) {
+        if (not ValidLayoutId(QFileInfo(Path).fileName())) {
             Show(QStringLiteral("Use an extensionless XKB layout ID, such as my_layout, as the export filename."));
             return;
         }

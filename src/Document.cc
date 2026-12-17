@@ -2,6 +2,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QRegularExpression>
 #include <QTemporaryDir>
 #include <QUuid>
 #include <base/Text.hh>
@@ -121,12 +122,18 @@ auto SupportedSelector(const QString& Name) -> bool {
 }
 }
 
+auto xkbmk::ValidLayoutId(const QString& Id) -> bool {
+    static const QRegularExpression Pattern(QStringLiteral(R"(^[A-Za-z][A-Za-z0-9_-]*\z)"));
+    return Pattern.match(Id).hasMatch();
+}
+
 auto xkbmk::ReadDocument(const QByteArray& Text) -> Result<LayoutSnapshot> {
     if (Text.contains('\0')) return Error("Invalid keyboard document.");
     auto Root = Json::parse(Text.begin(), Text.end(), nullptr, false);
-    if (not Root.is_object() or not Root.contains("Version") or Root["Version"] != 1 or
+    if (not Root.is_object() or not Root.contains("Version") or Root["Version"] != 2 or
         not Root.contains("Geometry") or Root["Geometry"] != "ANSI-104" or
         not Root.contains("Name") or not Root["Name"].is_string() or
+        not Root.contains("Id") or not Root["Id"].is_string() or
         not Root.contains("Keys") or not Root["Keys"].is_object() or
         not Root.contains("EightLevelTypes") or not Root["EightLevelTypes"].is_object())
         return Error("Invalid or unsupported keyboard document.");
@@ -134,6 +141,8 @@ auto xkbmk::ReadDocument(const QByteArray& Text) -> Result<LayoutSnapshot> {
     LayoutSnapshot Layout{};
     Layout.Name = QString::fromStdString(Root["Name"].get<std::string>());
     if (Layout.Name.isEmpty()) return Error("The keyboard document has no name.");
+    Layout.Id = QString::fromStdString(Root["Id"].get<std::string>());
+    if (not Layout.Id.isEmpty() and not ValidLayoutId(Layout.Id)) return Error("Invalid layout ID.");
 
     for (auto [Field, Selector] : {std::pair{"Level3Selector", &Layout.Level3Selector},
                                   std::pair{"Level5Selector", &Layout.Level5Selector}}) {
@@ -195,7 +204,8 @@ auto xkbmk::WriteDocument(const LayoutSnapshot& Layout) -> QByteArray {
     }
 
     return QByteArray::fromStdString(Json{
-        {"Version", 1}, {"Geometry", "ANSI-104"}, {"Name", Layout.Name.toStdString()},
+        {"Version", 2}, {"Geometry", "ANSI-104"}, {"Name", Layout.Name.toStdString()},
+        {"Id", Layout.Id.toStdString()},
         {"Level3Selector", SupportedSelector(Layout.Level3Selector) ? Layout.Level3Selector.toStdString() : ""},
         {"Level5Selector", SupportedSelector(Layout.Level5Selector) ? Layout.Level5Selector.toStdString() : ""},
         {"Keys", std::move(Keys)}, {"EightLevelTypes", std::move(Types)},

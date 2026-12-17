@@ -7,6 +7,7 @@ Window {
     required property var keyboardKeys
     property bool editorMode: false
     property bool layoutLoaded: false
+    property string layoutId
     property string layoutName
     property string keyboardFont
     property var fontFamilies: []
@@ -156,7 +157,7 @@ Window {
 
             Label {
                 visible: window.editorMode
-                text: qsTr("Layout name")
+                text: qsTr("Layout Name")
                 color: Theme.text
             }
 
@@ -164,14 +165,37 @@ Window {
                 visible: window.editorMode
                 enabled: !window.fileBusy
                 Layout.fillWidth: true
+                Layout.minimumWidth: 100
+                Layout.preferredWidth: 220
+                Layout.maximumWidth: 220
                 text: window.layoutName
-                Accessible.name: qsTr("Layout name")
+                Accessible.name: qsTr("Layout Name")
                 selectByMouse: true
                 onTextEdited: window.layoutSource.SetLayoutName(text)
                 onEditingFinished: {
                     if (text !== window.layoutName)
                         text = Qt.binding(() => window.layoutName)
                 }
+            }
+
+            Label {
+                visible: window.editorMode
+                text: qsTr("Layout ID")
+                color: Theme.text
+            }
+
+            TextField {
+                visible: window.editorMode
+                enabled: !window.fileBusy
+                Layout.fillWidth: true
+                Layout.minimumWidth: 80
+                Layout.preferredWidth: 150
+                Layout.maximumWidth: 150
+                text: window.layoutId
+                Accessible.name: qsTr("Layout ID")
+                selectByMouse: true
+                validator: RegularExpressionValidator { regularExpression: /([A-Za-z][A-Za-z0-9_-]*)?/ }
+                onTextEdited: window.layoutSource.SetLayoutId(text)
             }
 
             Label {
@@ -185,15 +209,23 @@ Window {
             }
 
             Label {
-                text: qsTr("Keyboard font")
+                text: qsTr("Preview Font")
                 color: Theme.text
             }
 
             FontPicker {
+                Layout.fillWidth: window.editorMode
+                Layout.minimumWidth: 120
                 Layout.preferredWidth: 240
+                Layout.maximumWidth: 240
                 families: window.fontFamilies
                 family: window.displayFont
                 onFontSelected: Family => window.layoutSource.SetKeyboardFont(Family)
+            }
+
+            Item {
+                visible: window.editorMode
+                Layout.fillWidth: true
             }
 
             Button {

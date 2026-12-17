@@ -40,6 +40,7 @@ public:
     Q_INVOKABLE void ConfirmFile(bool ChooseAnother);
     Q_INVOKABLE void OpenGroup(int GroupIndex);
 
+    Q_INVOKABLE void SetLayoutId(const QString& Id);
     Q_INVOKABLE void SetLayoutName(const QString& Name);
     Q_INVOKABLE void SetKeyboardFont(const QString& Family);
     static auto KeyboardFont() -> QString;
@@ -83,7 +84,6 @@ private:
 
     QObject* Window = nullptr;
     QString SavePath, ExportPath, OriginalPath;
-    QString InstalledId;
     QString PendingOperation, RequestPath, ConfirmOperation, ConfirmPath;
     xkb_keymap* ImportedMap = nullptr;
 

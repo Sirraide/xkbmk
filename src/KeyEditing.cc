@@ -1,3 +1,4 @@
+#include "Document.hh"
 #include "LayoutSource.hh"
 
 #include <QRegularExpression>
@@ -129,6 +130,15 @@ void xkbmk::LayoutSource::SetLayoutName(const QString& Name) {
     RefreshDirty();
 }
 
+void xkbmk::LayoutSource::SetLayoutId(const QString& Id) {
+    if (not EditorMode or not Document or Id == Document->Id) return;
+    if (not Id.isEmpty() and not ValidLayoutId(Id)) return;
+
+    Document->Id = Id;
+    Window->setProperty("layoutId", Id);
+    RefreshDirty();
+}
+
 auto xkbmk::LayoutSource::KeyboardFont() -> QString {
     return QSettings{}.value("Keyboard/FontFamily").toString();
 }
@@ -140,6 +150,7 @@ void xkbmk::LayoutSource::SetKeyboardFont(const QString& Family) {
 
 void xkbmk::LayoutSource::RefreshDirty() {
     Window->setProperty("documentDirty", Document and
-        (Document->Name != SavedDocument.Name or Document->Keys != SavedDocument.Keys or
+        (Document->Name != SavedDocument.Name or Document->Id != SavedDocument.Id or
+         Document->Keys != SavedDocument.Keys or
          Document->EightLevelAlphabetic != SavedDocument.EightLevelAlphabetic));
 }
