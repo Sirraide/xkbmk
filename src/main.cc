@@ -4,6 +4,7 @@
 #include <vector>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
+#include <QScreen>
 #include <sys/mman.h>
 #include <unistd.h>
 #include <wayland-client.h>
@@ -235,8 +236,20 @@ int main(int Argc, char** Argv) {
     if (not Context) return 1;
     defer { xkb_context_unref(Context); };
 
+    // Set the starting size before QML creates the visible window.
+    auto PreviewSize = QSize{1600, 550};
+    if (auto* Screen = App.primaryScreen()) {
+        auto Available = Screen->availableSize();
+        Available.rheight() = std::max(1, Available.height() - 32);
+        PreviewSize = PreviewSize.boundedTo(Available);
+    }
+
     QQmlApplicationEngine Engine;
-    Engine.setInitialProperties({{"keyboardKeys", MakeLegends()}});
+    Engine.setInitialProperties({
+        {"keyboardKeys", MakeLegends()},
+        {"width", PreviewSize.width()},
+        {"height", PreviewSize.height()},
+    });
     Engine.load(QUrl{QStringLiteral("qrc:/qt/qml/Xkbmk/Preview.qml")});
     if (Engine.rootObjects().isEmpty()) return 1;
 

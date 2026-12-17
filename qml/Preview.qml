@@ -7,8 +7,6 @@ Window {
     visible: true
     title: qsTr("Keyboard Preview")
     color: Theme.background
-    width: 1240
-    height: 425
     minimumWidth: 790
     minimumHeight: 260
 
