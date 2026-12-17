@@ -1,10 +1,13 @@
 #include "LayoutSource.hh"
 
+#include <QFileInfo>
 #include <QVariant>
+#include <QSet>
 #include <sys/mman.h>
 #include <unistd.h>
 #include <wayland-client.h>
 #include <xkbcommon/xkbcommon.h>
+#include <xkbcommon/xkbregistry.h>
 
 using namespace xkbmk;
 
@@ -62,6 +65,85 @@ void xkbmk::LayoutSource::UseCurrentLayout() {
         return;
     }
 
+    LoadDocument(std::move(Snapshot));
+}
+
+auto xkbmk::LayoutSource::SystemLayouts() const -> QVariantList {
+    auto* RegistryContext = rxkb_context_new(RXKB_CONTEXT_NO_FLAGS);
+    if (not RegistryContext) return {};
+    defer { rxkb_context_unref(RegistryContext); };
+    if (not rxkb_context_parse(RegistryContext, "evdev")) return {};
+
+    // Wayland provides group names, so pin registry entries with matching descriptions.
+    QSet<QString> EnabledNames;
+    if (Map) {
+        for (unsigned Index = 0; Index < xkb_keymap_num_layouts(Map); ++Index) {
+            auto Name = QString::fromUtf8(xkb_keymap_layout_get_name(Map, Index));
+            if (not Name.isEmpty()) EnabledNames.insert(Name.toCaseFolded());
+        }
+    }
+
+    // The registry advertises ‘custom’ even when no user has supplied its symbols file.
+    auto IncludePaths = std::views::iota(0u, xkb_context_num_include_paths(Context));
+    auto HasCustomSymbols = std::ranges::any_of(IncludePaths, [&](unsigned Index) {
+        auto Path = QString::fromLocal8Bit(xkb_context_include_path_get(Context, Index));
+        QFileInfo Symbols(Path + QStringLiteral("/symbols/custom"));
+        return Symbols.isFile() and Symbols.isReadable();
+    });
+
+    QVariantList Layouts;
+    for (auto* Entry = rxkb_layout_first(RegistryContext); Entry; Entry = rxkb_layout_next(Entry)) {
+        auto Layout = QString::fromUtf8(rxkb_layout_get_name(Entry));
+        if (Layout == QStringLiteral("custom") and not HasCustomSymbols) continue;
+        auto Variant = QString::fromUtf8(rxkb_layout_get_variant(Entry));
+        auto Name = QString::fromUtf8(rxkb_layout_get_description(Entry));
+        auto Identifier = Variant.isEmpty() ? Layout : QStringLiteral("%1 (%2)").arg(Layout, Variant);
+        if (Name.isEmpty()) Name = Identifier;
+        Layouts.append(QVariantMap{
+            {"Name", Name},
+            {"Layout", Layout},
+            {"Variant", Variant},
+            {"Identifier", Identifier},
+            {"Pinned", EnabledNames.contains(Name.toCaseFolded())},
+        });
+    }
+
+    std::ranges::sort(Layouts, [](const auto& Left, const auto& Right) {
+        auto A = Left.toMap();
+        auto B = Right.toMap();
+        auto PinnedA = A.value("Pinned").toBool();
+        auto PinnedB = B.value("Pinned").toBool();
+        if (PinnedA != PinnedB) return PinnedA;
+        auto Order = QString::localeAwareCompare(A.value("Name").toString(), B.value("Name").toString());
+        return Order != 0 ? Order < 0 : A.value("Identifier").toString() < B.value("Identifier").toString();
+    });
+    return Layouts;
+}
+
+auto xkbmk::LayoutSource::OpenSystemLayout(const QString& Layout, const QString& Variant) -> QString {
+    if (not EditorMode or Document or Layout.isEmpty()) return QStringLiteral("Choose a system layout.");
+
+    auto LayoutName = Layout.toUtf8();
+    auto VariantName = Variant.toUtf8();
+    xkb_rule_names Names{
+        .rules = "evdev",
+        .model = "pc104",
+        .layout = LayoutName.constData(),
+        .variant = VariantName.constData(),
+        .options = "",
+    };
+
+    auto* Keymap = xkb_keymap_new_from_names(Context, &Names, XKB_KEYMAP_COMPILE_NO_FLAGS);
+    if (not Keymap) return QStringLiteral("Could not load the selected system layout.");
+    defer { xkb_keymap_unref(Keymap); };
+
+    auto Snapshot = CaptureLayout(Keymap, 0);
+    if (Snapshot.Name.isEmpty()) return QStringLiteral("Could not copy the selected system layout.");
+    LoadDocument(std::move(Snapshot));
+    return {};
+}
+
+void xkbmk::LayoutSource::LoadDocument(LayoutSnapshot Snapshot) {
     // Stop listening once the editor owns a copy of the selected group.
     Document.emplace(std::move(Snapshot));
     Stop();

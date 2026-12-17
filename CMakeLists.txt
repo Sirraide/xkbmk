@@ -175,14 +175,16 @@ find_package(Qt6 6.5 REQUIRED COMPONENTS Quick)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(Wayland REQUIRED IMPORTED_TARGET wayland-client)
 pkg_check_modules(Xkb REQUIRED IMPORTED_TARGET xkbcommon)
+pkg_check_modules(XkbRegistry REQUIRED IMPORTED_TARGET xkbregistry)
 set_target_properties(xkbmk PROPERTIES AUTOMOC ON RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
-foreach (QmlFile IN ITEMS Preview.qml Keyboard.qml Theme.qml)
+foreach (QmlFile IN ITEMS Preview.qml Keyboard.qml Theme.qml SystemLayoutPicker.qml)
     set_source_files_properties(qml/${QmlFile} PROPERTIES QT_RESOURCE_ALIAS "${QmlFile}")
 endforeach()
 qt_add_qml_module(xkbmk URI Xkbmk RESOURCE_PREFIX /qt/qml QML_FILES
     qml/Preview.qml
     qml/Keyboard.qml
     qml/Theme.qml
+    qml/SystemLayoutPicker.qml
 )
-target_link_libraries(xkbmk PRIVATE Qt6::Quick PkgConfig::Wayland PkgConfig::Xkb)
+target_link_libraries(xkbmk PRIVATE Qt6::Quick PkgConfig::Wayland PkgConfig::Xkb PkgConfig::XkbRegistry)

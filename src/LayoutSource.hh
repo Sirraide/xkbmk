@@ -21,6 +21,8 @@ public:
 
     void Start(QObject& View, wl_display* Display);
     Q_INVOKABLE void UseCurrentLayout();
+    Q_INVOKABLE auto SystemLayouts() const -> QVariantList;
+    Q_INVOKABLE auto OpenSystemLayout(const QString& Layout, const QString& Variant) -> QString;
 
 private:
     // A Wayland seat groups input devices for one user, such as a keyboard and pointer.
@@ -45,6 +47,7 @@ private:
     QObject* Window = nullptr;
 
     void Stop();
+    void LoadDocument(LayoutSnapshot Snapshot);
     static void ReleaseSeat(wl_seat* Handle);
     void DropKeyboard();
     void Show(QString Status, bool Clear = false);

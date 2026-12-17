@@ -59,7 +59,7 @@ Window {
 
         StartupButton {
             text: qsTr("Open System Layout")
-            enabled: false
+            onClicked: picker.showLayouts()
         }
 
         StartupButton {
@@ -67,6 +67,12 @@ Window {
             enabled: window.currentLayoutAvailable
             onClicked: window.layoutSource.UseCurrentLayout()
         }
+    }
+
+    SystemLayoutPicker {
+        id: picker
+        parent: Overlay.overlay
+        layoutSource: window.layoutSource
     }
 
     Keyboard {
